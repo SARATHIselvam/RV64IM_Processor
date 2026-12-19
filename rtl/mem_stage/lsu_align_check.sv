@@ -1,7 +1,7 @@
 module lsu_align_check #(
     parameter int XLEN = 64
 )(
-    //Instruction informations
+    //Instruction informations 
     input logic valid,
     input ctrl_pkg::mem_op_t mem_op,
     input logic [2:0] mem_funct3,
