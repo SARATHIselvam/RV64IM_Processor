@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RV64IM Five-Stage In-Order Processor - Interactive Microarchitecture (v3_0)</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,Arial,Helvetica,sans-serif;background:#f1f5f9;color:#0f172a;display:flex;flex-direction:column}
+header{background:#fff;border-bottom:1px solid #cbd5e1;padding:8px 14px;display:flex;flex-direction:column;gap:7px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:15px;margin:0}h1 small{display:block;font-weight:400;color:#64748b;font-size:11px}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:4px 9px;font-size:12px;font-weight:600;color:#334155}
+.btn:hover{background:#f1f5f9}.btn.on{background:#dbeafe;border-color:#60a5fa;color:#1e3a8a}
+.zoom{display:flex;align-items:center;border:1px solid #cbd5e1;border-radius:7px;background:#f1f5f9;overflow:hidden}.zoom .btn{border:0;border-radius:0;background:transparent}.zoom span{min-width:46px;text-align:center;font:12px monospace}
+.pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill{display:flex;align-items:center;gap:6px;border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:3px 10px;font-size:11.5px;color:#475569;opacity:.55}.pill.on{opacity:1;border-color:#94a3b8;font-weight:600;color:#0f172a}
+.pill i{width:11px;height:11px;border-radius:50%;display:inline-block}
+#bar{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:7px 12px;min-height:38px;display:flex;align-items:center}
+#idle{display:flex;gap:8px;font-size:12px;color:#94a3b8;align-items:center}
+#active{display:none;flex-wrap:wrap;gap:4px 18px;width:100%;align-items:center;justify-content:space-between;font-size:12px}
+#cat{padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;text-transform:uppercase;color:#fff}
+#sig{font:700 14px monospace;color:#fff;margin:0 8px}#wid{font:11px monospace;color:#7dd3fc;background:#1e293b;border-radius:5px;padding:1px 6px}
+#pin{display:none;font-size:10px;font-weight:700;color:#fbbf24;background:#78350f55;border-radius:5px;padding:1px 6px;margin-left:6px}
+.ft b{color:#fff}.ft code{color:#7dd3fc;font-size:11px}.lbl{color:#94a3b8;font-size:10.5px;text-transform:uppercase;margin-right:5px}
+#note{font-size:11px;color:#cbd5e1;font-style:italic;max-width:620px}
+main{position:relative;flex:1;min-height:0;overflow:hidden;background:#fbfcfe}
+#archSvg{width:100%;height:100%;display:block}
+#drawer{position:absolute;top:0;right:0;bottom:0;width:380px;max-width:92vw;background:#fff;border-left:1px solid #94a3b8;transform:translateX(105%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-6px 0 18px #0003}
+#drawer.open{transform:none}
+#dHead{background:#0f172a;color:#fff;padding:10px 12px;display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
+#dStage{font-size:10px;font-weight:700;background:#2563eb;border-radius:5px;padding:1px 6px;text-transform:uppercase}#dTitle{margin:4px 0 0;font-size:14px}
+#dClose{background:none;border:0;color:#cbd5e1;font-size:18px}
+#dBody{overflow:auto;padding:10px 12px;font-size:12px}#dDesc{color:#334155;line-height:1.45;margin:0 0 8px}
+h3{font-size:11.5px;margin:12px 0 5px;text-transform:uppercase;color:#334155}
+.row{display:flex;gap:8px;width:100%;text-align:left;border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;padding:5px 8px;margin-bottom:5px;align-items:flex-start}.row:hover{background:#eff6ff;border-color:#93c5fd}
+.row i{width:9px;height:9px;border-radius:50%;margin-top:4px;flex:none}.row em{color:#64748b;font-size:10.5px}.row small{color:#475569}.row code{background:#e2e8f0;border-radius:3px;padding:0 3px}
+.none{color:#94a3b8;font-style:italic}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:7px 14px;border-radius:10px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none}
+</style></head><body>
+<header>
+ <div class="top"><h1>RV64IM Five-Stage In-Order Processor <small>Interactive microarchitecture (v3_0 — Multi-Fetch + OoO I-MEM + BTB/RAS + Fast MUL/DIV + Store Buffer) &middot; hover or click a wire to trace SOURCE &rarr; DESTINATION &middot; click a block to inspect its connections &middot; wheel = zoom &middot; drag = pan &middot; Esc = clear</small></h1>
+ <div class="tools"><button id="labelsBtn" class="btn on">Pin labels</button><button id="hopsBtn" class="btn">Bridge hops</button>
+ <div class="zoom"><button id="zout" class="btn">&minus;</button><span id="zl">100%</span><button id="zin" class="btn">+</button><button id="zfit" class="btn">Fit</button></div>
+ <button id="clearBtn" class="btn" style="display:none">Clear selection</button><button id="dlBtn" class="btn">Download clean SVG</button></div></div>
+ <div id="pills" class="pills"></div>
+ <div id="bar"><div id="idle">Nothing selected. Hover a wire to trace it, click to pin it, or click a block to list its incoming and outgoing connections.</div>
+  <div id="active"><div style="display:flex;align-items:center;flex-wrap:wrap"><span id="cat">cat</span><span id="sig">sig</span><span id="wid">64-bit</span><span id="pin">Pinned</span></div>
+   <div class="ft"><span class="lbl">From</span><span id="from"></span> &nbsp; <span class="lbl">To</span><span id="to"></span></div><div id="note"></div></div></div>
+</header>
+<main>
+<svg id="archSvg" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1920 1080" font-family="Arial, Helvetica, sans-serif">
+<style>.wire{cursor:pointer}.wire.off{display:none}.wire.dim{opacity:.09}
+.wire.hl path.w{stroke-dasharray:9 6;animation:rv64flow .7s linear infinite}
+@keyframes rv64flow{to{stroke-dashoffset:-30}}
+.blk{cursor:pointer}.blk.dim{opacity:.35}.blk.hl{filter:drop-shadow(0 0 3px #2563eb)}.blk.sel{filter:drop-shadow(0 0 5px #f59e0b)}
+.blk:hover{filter:drop-shadow(0 0 2px #475569)}
+.ui{cursor:pointer;font-family:Arial,Helvetica,sans-serif}.ui text{pointer-events:none}
+</style>
+<defs><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#1f5fbf"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#e07b00"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#2a9d3f"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#d62828"/></marker><marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#222"/></marker><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#eef1f5" stroke-width="0.6"/></pattern></defs>
+<g id="vp">
+<rect width="1920" height="1080" fill="#fbfcfe"/><rect width="1920" height="1080" fill="url(#g)"/>
+<text x="960" y="36" font-size="26" text-anchor="middle" fill="#222" font-weight="bold">RV64IM FIVE-STAGE IN-ORDER PROCESSOR</text>
+<text x="960" y="58" font-size="14" text-anchor="middle" fill="#444">Microarchitecture Block Diagram (rev. 3)  |  RV64I + M + Zicsr, M-mode only, 4x Multi-Fetch OoO I-MEM, 32-BTB + 4-RAS, Pipelined MUL + Radix-4 Early-Out DIV, Post-Retire Store Buffer</text>
+<rect x="20" y="84" width="330" height="584" rx="3" fill="#eef3fb" stroke="#3b6cb5" stroke-width="1.2"/>
+<rect x="20" y="84" width="330" height="22" rx="0" fill="#3b6cb5" stroke="#3b6cb5" stroke-width="1.3"/>
+<text x="185.0" y="100" font-size="12" text-anchor="middle" fill="#fff" font-weight="bold">IF - INSTRUCTION FETCH</text>
+<rect x="422" y="84" width="368" height="584" rx="3" fill="#edf7f1" stroke="#2e8a5a" stroke-width="1.2"/>
+<rect x="422" y="84" width="368" height="22" rx="0" fill="#2e8a5a" stroke="#2e8a5a" stroke-width="1.3"/>
+<text x="606.0" y="100" font-size="12" text-anchor="middle" fill="#fff" font-weight="bold">ID - INSTRUCTION DECODE</text>
+<rect x="862" y="84" width="468" height="584" rx="3" fill="#fdf3e3" stroke="#c27a10" stroke-width="1.2"/>
+<rect x="862" y="84" width="468" height="22" rx="0" fill="#c27a10" stroke="#c27a10" stroke-width="1.3"/>
+<text x="1096.0" y="100" font-size="12" text-anchor="middle" fill="#fff" font-weight="bold">EX - EXECUTE</text>
+<rect x="1402" y="84" width="228" height="584" rx="3" fill="#f3eefa" stroke="#7a54b0" stroke-width="1.2"/>
+<rect x="1402" y="84" width="228" height="22" rx="0" fill="#7a54b0" stroke="#7a54b0" stroke-width="1.3"/>
+<text x="1516.0" y="100" font-size="12" text-anchor="middle" fill="#fff" font-weight="bold">MEM - MEMORY ACCESS</text>
+<rect x="1712" y="84" width="188" height="584" rx="3" fill="#f1f1ec" stroke="#6b6b55" stroke-width="1.2"/>
+<rect x="1712" y="84" width="188" height="22" rx="0" fill="#6b6b55" stroke="#6b6b55" stroke-width="1.3"/>
+<text x="1806.0" y="100" font-size="12" text-anchor="middle" fill="#fff" font-weight="bold">WB - WRITEBACK / RETIRE</text>
+<g class="blk" data-b="ifid"><rect x="356" y="150" width="60" height="480" rx="0" fill="#fff" stroke="#444" stroke-width="1.8"/>
+<rect x="356" y="150" width="60" height="16" rx="0" fill="#444" stroke="#444" stroke-width="1"/>
+<text x="386.0" y="162" font-size="11" text-anchor="middle" fill="#fff" font-weight="bold">IF/ID</text>
+<line x1="356" y1="175" x2="416" y2="175" stroke="#ddd" stroke-width="0.6"/>
+<rect x="356" y="176" width="3.5" height="15" fill="#888"/>
+<text x="362" y="187" font-size="9.5" text-anchor="start" fill="#222">valid</text>
+<line x1="356" y1="197" x2="416" y2="197" stroke="#ddd" stroke-width="0.6"/>
+<rect x="356" y="198" width="3.5" height="15" fill="#7a54b0"/>
+<text x="362" y="209" font-size="9.5" text-anchor="start" fill="#222">f_epoch</text>
+<line x1="356" y1="241" x2="416" y2="241" stroke="#ddd" stroke-width="0.6"/>
+<rect x="356" y="242" width="3.5" height="15" fill="#2a9d8f"/>
+<text x="362" y="253" font-size="9.5" text-anchor="start" fill="#222">inst[31:0]</text>
+<line x1="356" y1="311" x2="416" y2="311" stroke="#ddd" stroke-width="0.6"/>
+<rect x="356" y="312" width="3.5" height="15" fill="#d62828"/>
+<text x="362" y="323" font-size="9.5" text-anchor="start" fill="#222">ifault</text>
+<line x1="356" y1="331" x2="416" y2="331" stroke="#ddd" stroke-width="0.6"/>
+<rect x="356" y="332" width="3.5" height="15" fill="#d62828"/>
+<text x="362" y="343" font-size="9.5" text-anchor="start" fill="#222">cause/tval</text>
+<line x1="356" y1="529" x2="416" y2="529" stroke="#ddd" stroke-width="0.6"/>
+<rect x="356" y="530" width="3.5" height="15" fill="#1f5fbf"/>
+<text x="362" y="541" font-size="9.5" text-anchor="start" fill="#222">pc</text>
+<path d="M356,620 L364,614 L356,608" fill="none" stroke="#222" stroke-width="1.1"/>
+<text x="367" y="621" font-size="9" text-anchor="start" fill="#666">clk</text></g>
+<g class="blk" data-b="idex"><rect x="796" y="150" width="60" height="480" rx="0" fill="#fff" stroke="#444" stroke-width="1.8"/>
+<rect x="796" y="150" width="60" height="16" rx="0" fill="#444" stroke="#444" stroke-width="1"/>
+<text x="826.0" y="162" font-size="11" text-anchor="middle" fill="#fff" font-weight="bold">ID/EX</text>
+<line x1="796" y1="175" x2="856" y2="175" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="176" width="3.5" height="15" fill="#888"/>
+<text x="802" y="187" font-size="9.5" text-anchor="start" fill="#222">valid</text>
+<line x1="796" y1="201" x2="856" y2="201" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="202" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="802" y="213" font-size="9.5" text-anchor="start" fill="#222">rs1_val</text>
+<line x1="796" y1="227" x2="856" y2="227" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="228" width="3.5" height="15" fill="#2a9d3f"/>
+<text x="802" y="239" font-size="9.5" text-anchor="start" fill="#222">rs1 rs2 rd</text>
+<line x1="796" y1="253" x2="856" y2="253" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="254" width="3.5" height="15" fill="#2a9d8f"/>
+<text x="802" y="265" font-size="9.5" text-anchor="start" fill="#222">inst[31:0]</text>
+<line x1="796" y1="291" x2="856" y2="291" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="292" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="802" y="303" font-size="9.5" text-anchor="start" fill="#222">rs2_val</text>
+<line x1="796" y1="321" x2="856" y2="321" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="322" width="3.5" height="15" fill="#e07b00"/>
+<text x="802" y="333" font-size="9.5" text-anchor="start" fill="#222">csr_addr</text>
+<line x1="796" y1="341" x2="856" y2="341" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="342" width="3.5" height="15" fill="#e07b00"/>
+<text x="802" y="353" font-size="9.5" text-anchor="start" fill="#222">csr_ctl</text>
+<line x1="796" y1="371" x2="856" y2="371" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="372" width="3.5" height="15" fill="#7a54b0"/>
+<text x="802" y="383" font-size="9.5" text-anchor="start" fill="#222">mem_op/sz</text>
+<line x1="796" y1="395" x2="856" y2="395" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="396" width="3.5" height="15" fill="#2a9d3f"/>
+<text x="802" y="407" font-size="9.5" text-anchor="start" fill="#222">wb_sel/we</text>
+<line x1="796" y1="419" x2="856" y2="419" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="420" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="802" y="431" font-size="9.5" text-anchor="start" fill="#222">alu/md_op</text>
+<line x1="796" y1="475" x2="856" y2="475" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="476" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="802" y="487" font-size="9.5" text-anchor="start" fill="#222">imm</text>
+<line x1="796" y1="529" x2="856" y2="529" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="530" width="3.5" height="15" fill="#1f5fbf"/>
+<text x="802" y="541" font-size="9.5" text-anchor="start" fill="#222">pc</text>
+<line x1="796" y1="566" x2="856" y2="566" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="567" width="3.5" height="15" fill="#d62828"/>
+<text x="802" y="578" font-size="9.5" text-anchor="start" fill="#222">exc</text>
+<line x1="796" y1="584" x2="856" y2="584" stroke="#ddd" stroke-width="0.6"/>
+<rect x="796" y="585" width="3.5" height="15" fill="#888"/>
+<text x="802" y="596" font-size="9.5" text-anchor="start" fill="#222">ctrl</text>
+<path d="M796,620 L804,614 L796,608" fill="none" stroke="#222" stroke-width="1.1"/>
+<text x="807" y="621" font-size="9" text-anchor="start" fill="#666">clk</text></g>
+<g class="blk" data-b="exmem"><rect x="1336" y="150" width="60" height="480" rx="0" fill="#fff" stroke="#444" stroke-width="1.8"/>
+<rect x="1336" y="150" width="60" height="16" rx="0" fill="#444" stroke="#444" stroke-width="1"/>
+<text x="1366.0" y="162" font-size="11" text-anchor="middle" fill="#fff" font-weight="bold">EX/MEM</text>
+<line x1="1336" y1="175" x2="1396" y2="175" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="176" width="3.5" height="15" fill="#888"/>
+<text x="1342" y="187" font-size="9.5" text-anchor="start" fill="#222">valid</text>
+<line x1="1336" y1="197" x2="1396" y2="197" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="198" width="3.5" height="15" fill="#2a9d3f"/>
+<text x="1342" y="209" font-size="9.5" text-anchor="start" fill="#222">rd/we</text>
+<line x1="1336" y1="221" x2="1396" y2="221" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="222" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="1342" y="233" font-size="9.5" text-anchor="start" fill="#222">res</text>
+<line x1="1336" y1="249" x2="1396" y2="249" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="250" width="3.5" height="15" fill="#1f5fbf"/>
+<text x="1342" y="261" font-size="9.5" text-anchor="start" fill="#222">pc</text>
+<line x1="1336" y1="267" x2="1396" y2="267" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="268" width="3.5" height="15" fill="#2a9d8f"/>
+<text x="1342" y="279" font-size="9.5" text-anchor="start" fill="#222">inst[31:0]</text>
+<line x1="1336" y1="321" x2="1396" y2="321" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="322" width="3.5" height="15" fill="#e07b00"/>
+<text x="1342" y="333" font-size="9.5" text-anchor="start" fill="#222">csr_rd</text>
+<line x1="1336" y1="341" x2="1396" y2="341" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="342" width="3.5" height="15" fill="#e07b00"/>
+<text x="1342" y="353" font-size="9.5" text-anchor="start" fill="#222">csr_new</text>
+<line x1="1336" y1="361" x2="1396" y2="361" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="362" width="3.5" height="15" fill="#e07b00"/>
+<text x="1342" y="373" font-size="9.5" text-anchor="start" fill="#222">csr_addr</text>
+<line x1="1336" y1="381" x2="1396" y2="381" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="382" width="3.5" height="15" fill="#e07b00"/>
+<text x="1342" y="393" font-size="9.5" text-anchor="start" fill="#222">csr_ctl</text>
+<line x1="1336" y1="411" x2="1396" y2="411" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="412" width="3.5" height="15" fill="#7a54b0"/>
+<text x="1342" y="423" font-size="9.5" text-anchor="start" fill="#222">mem_op/sz</text>
+<line x1="1336" y1="431" x2="1396" y2="431" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="432" width="3.5" height="15" fill="#7a54b0"/>
+<text x="1342" y="443" font-size="9.5" text-anchor="start" fill="#222">txn state</text>
+<line x1="1336" y1="451" x2="1396" y2="451" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="452" width="3.5" height="15" fill="#7a54b0"/>
+<text x="1342" y="463" font-size="9.5" text-anchor="start" fill="#222">strb[7:0]</text>
+<line x1="1336" y1="548" x2="1396" y2="548" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="549" width="3.5" height="15" fill="#1f5fbf"/>
+<text x="1342" y="560" font-size="9.5" text-anchor="start" fill="#222">pc+4</text>
+<line x1="1336" y1="566" x2="1396" y2="566" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="567" width="3.5" height="15" fill="#d62828"/>
+<text x="1342" y="578" font-size="9.5" text-anchor="start" fill="#222">exc</text>
+<line x1="1336" y1="584" x2="1396" y2="584" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="585" width="3.5" height="15" fill="#888"/>
+<text x="1342" y="596" font-size="9.5" text-anchor="start" fill="#222">ctrl</text>
+<line x1="1336" y1="602" x2="1396" y2="602" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1336" y="603" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="1342" y="614" font-size="9.5" text-anchor="start" fill="#222">st_data</text>
+<path d="M1336,620 L1344,614 L1336,608" fill="none" stroke="#222" stroke-width="1.1"/>
+<text x="1347" y="621" font-size="9" text-anchor="start" fill="#666">clk</text></g>
+<g class="blk" data-b="memwb"><rect x="1646" y="150" width="60" height="480" rx="0" fill="#fff" stroke="#444" stroke-width="1.8"/>
+<rect x="1646" y="150" width="60" height="16" rx="0" fill="#444" stroke="#444" stroke-width="1"/>
+<text x="1676.0" y="162" font-size="11" text-anchor="middle" fill="#fff" font-weight="bold">MEM/WB</text>
+<line x1="1646" y1="175" x2="1706" y2="175" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="176" width="3.5" height="15" fill="#888"/>
+<text x="1652" y="187" font-size="9.5" text-anchor="start" fill="#222">valid</text>
+<line x1="1646" y1="197" x2="1706" y2="197" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="198" width="3.5" height="15" fill="#2a9d3f"/>
+<text x="1652" y="209" font-size="9.5" text-anchor="start" fill="#222">rd/we</text>
+<line x1="1646" y1="221" x2="1706" y2="221" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="222" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="1652" y="233" font-size="9.5" text-anchor="start" fill="#222">alu_res</text>
+<line x1="1646" y1="249" x2="1706" y2="249" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="250" width="3.5" height="15" fill="#1f5fbf"/>
+<text x="1652" y="261" font-size="9.5" text-anchor="start" fill="#222">pc</text>
+<line x1="1646" y1="267" x2="1706" y2="267" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="268" width="3.5" height="15" fill="#2a9d8f"/>
+<text x="1652" y="279" font-size="9.5" text-anchor="start" fill="#222">inst[31:0]</text>
+<line x1="1646" y1="321" x2="1706" y2="321" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="322" width="3.5" height="15" fill="#e07b00"/>
+<text x="1652" y="333" font-size="9.5" text-anchor="start" fill="#222">csr_rd</text>
+<line x1="1646" y1="341" x2="1706" y2="341" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="342" width="3.5" height="15" fill="#e07b00"/>
+<text x="1652" y="353" font-size="9.5" text-anchor="start" fill="#222">csr_new</text>
+<line x1="1646" y1="361" x2="1706" y2="361" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="362" width="3.5" height="15" fill="#e07b00"/>
+<text x="1652" y="373" font-size="9.5" text-anchor="start" fill="#222">csr_addr/ctl</text>
+<line x1="1646" y1="391" x2="1706" y2="391" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="392" width="3.5" height="15" fill="#7a54b0"/>
+<text x="1652" y="403" font-size="9.5" text-anchor="start" fill="#222">txn done</text>
+<line x1="1646" y1="411" x2="1706" y2="411" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="412" width="3.5" height="15" fill="#d62828"/>
+<text x="1652" y="423" font-size="9.5" text-anchor="start" fill="#222">rsp_err</text>
+<line x1="1646" y1="461" x2="1706" y2="461" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="462" width="3.5" height="15" fill="#0b2e6b"/>
+<text x="1652" y="473" font-size="9.5" text-anchor="start" fill="#222">load_res</text>
+<line x1="1646" y1="548" x2="1706" y2="548" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="549" width="3.5" height="15" fill="#1f5fbf"/>
+<text x="1652" y="560" font-size="9.5" text-anchor="start" fill="#222">pc+4</text>
+<line x1="1646" y1="566" x2="1706" y2="566" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="567" width="3.5" height="15" fill="#d62828"/>
+<text x="1652" y="578" font-size="9.5" text-anchor="start" fill="#222">exc</text>
+<line x1="1646" y1="584" x2="1706" y2="584" stroke="#ddd" stroke-width="0.6"/>
+<rect x="1646" y="585" width="3.5" height="15" fill="#888"/>
+<text x="1652" y="596" font-size="9.5" text-anchor="start" fill="#222">ctrl/ret</text>
+<path d="M1646,620 L1654,614 L1646,608" fill="none" stroke="#222" stroke-width="1.1"/>
+<text x="1657" y="621" font-size="9" text-anchor="start" fill="#666">clk</text></g>
+<g class="blk" data-b="nextpc_mux"><polygon points="94,186 152,204 152,322 94,340" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="125.0" y="264.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">NEXT PC</text>
+<text x="97" y="210" font-size="8.8" text-anchor="start" fill="#555">TRAP</text>
+<text x="97" y="232" font-size="8.8" text-anchor="start" fill="#555">JALR</text>
+<text x="97" y="254" font-size="8.8" text-anchor="start" fill="#555">JAL</text>
+<text x="97" y="276" font-size="8.8" text-anchor="start" fill="#555">BR/MISP</text>
+<text x="97" y="298" font-size="8.8" text-anchor="start" fill="#2563eb" font-weight="bold">BTB/RAS</text>
+<text x="97" y="320" font-size="8.8" text-anchor="start" fill="#555">PC+4</text></g>
+<g class="blk" data-b="btb_ras"><rect x="168" y="150" width="174" height="66" rx="2" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="255" y="165" font-size="10" text-anchor="middle" fill="#1e3a8a" font-weight="bold">32-Entry BTB + 4-Entry RAS</text>
+<text x="255" y="179" font-size="9.2" text-anchor="middle" fill="#334155">2-bit sat. cnt, call/ret push/pop</text>
+<text x="255" y="192" font-size="9.2" text-anchor="middle" fill="#334155">pred_taken, pred_tgt[63:0]</text>
+<text x="255" y="205" font-size="8.8" text-anchor="middle" fill="#2563eb">0-cyc IF redirect; EX train/recover</text></g>
+<g class="wire" data-w="btb_pred_tgt"><path class="w" d="M168,176 L72,176 L72,295 L94,295" data-pts="168,176 72,176 72,295 94,295" fill="none" stroke="#1f5fbf" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M168,176 L72,176 72,295 94,295" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="btb_pred_meta"><path class="w" d="M342,190 L356,190" data-pts="342,190 356,190" fill="none" stroke="#e07b00" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M342,190 L356,190" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="pc"><path class="w" d="M272,260 L272,216" data-pts="272,260 272,216" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M272,260 L272,216" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="124" y="185" font-size="9.5" text-anchor="middle" fill="#e07b00">pc_sel</text>
+<g class="blk" data-b="pc_reg"><rect x="176" y="230" width="80" height="60" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<path d="M176,276 L184,283 L176,290" fill="none" stroke="#222" stroke-width="1.2"/>
+<text x="216.0" y="258.0" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">PC</text>
+<text x="216.0" y="273.0" font-size="10.5" text-anchor="middle" fill="#444">[63:0]</text></g>
+<g class="wire" data-w="next_pc"><path class="w" d="M152,260 L176,260" data-pts="152,260 176,260" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M152,260 L176,260" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="pc"><path class="w" d="M256,260 L272,260 L272,538 L356,538" data-pts="256,260 272,260 272,538 356,538" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M256,260 L272,260 L272,538 L356,538" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="272" cy="260" r="2.6" fill="#1f5fbf"/>
+<circle cx="272" cy="382" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="pc"><path class="w" d="M272,382 L240,382" data-pts="272,382 240,382" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M272,382 L240,382" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="pc4_add"><polygon points="176,360 240,371.0 240,393.0 176,404 176,386.4 187.52,382.0 176,377.6" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="215.68" y="387.0" font-size="15" text-anchor="middle" fill="#222" font-weight="bold">+</text></g>
+<text x="208" y="352" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">4</text>
+<g class="wire" data-w="const4"><path class="w" d="M208,356 L208,361" data-pts="208,356 208,361" fill="none" stroke="#222" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#ak)"/><path class="hit" d="M208,356 L208,361" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="pc_plus4"><path class="w" d="M176,382 L82,382 L82,310 L96,310" data-pts="176,382 82,382 82,310 96,310" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M176,382 L82,382 L82,310 L96,310" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="imem_ctrl"><rect x="104" y="414" width="166" height="196" rx="2" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="187" y="428" font-size="10" text-anchor="middle" fill="#1e3a8a" font-weight="bold">DECOUPLED MULTI-FETCH</text></g>
+<g class="blk" data-b="imem_trk"><rect x="112" y="434" width="150" height="38" rx="0" fill="#fff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="187.0" y="449.0" font-size="9.5" text-anchor="middle" fill="#222" font-weight="bold">4x Outstanding Req Tracker</text>
+<text x="187.0" y="462.0" font-size="9.2" text-anchor="middle" fill="#444">req_id[1:0] + epoch tag</text></g>
+<g class="blk" data-b="imem_rob"><rect x="112" y="476" width="150" height="42" rx="0" fill="#fff" stroke="#2563eb" stroke-width="1.2"/>
+<text x="187.0" y="491.0" font-size="9.5" text-anchor="middle" fill="#222" font-weight="bold">OoO Resp Reorder + Discard</text>
+<text x="187.0" y="504.0" font-size="9.2" text-anchor="middle" fill="#444">ID reorder; epoch!=cur: drop</text></g>
+<g class="blk" data-b="imem_fifo"><rect x="112" y="522" width="150" height="42" rx="0" fill="#fff" stroke="#2a9d3f" stroke-width="1.3"/>
+<text x="187.0" y="537.0" font-size="9.5" text-anchor="middle" fill="#14532d" font-weight="bold">4-Entry Prefetch FIFO</text>
+<text x="187.0" y="550.0" font-size="9.2" text-anchor="middle" fill="#444">decoupled from EX stalls</text></g>
+<g class="blk" data-b="imem_hs"><rect x="112" y="568" width="150" height="36" rx="0" fill="#fff" stroke="#777" stroke-width="1.2"/>
+<text x="187.0" y="582.0" font-size="9.5" text-anchor="middle" fill="#222" font-weight="bold">OoO Req/Rsp Handshake</text>
+<text x="187.0" y="595.0" font-size="9.2" text-anchor="middle" fill="#444">req_id / rsp_id, fault</text></g>
+<g class="wire" data-w="pc"><path class="w" d="M272,450 L256,450" data-pts="272,450 256,450" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M272,450 L256,450" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="272" cy="450" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="pc_sel"><path class="w" d="M124,345 L124,322" data-pts="124,345 124,322" fill="none" stroke="#e07b00" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M124,345 L124,322" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="redirect"><path class="w" d="M124,345 L124,418" data-pts="124,345 124,418" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M124,345 L124,418" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="130" y="412" font-size="9.5" text-anchor="start" fill="#e07b00">redirect: epoch++</text>
+<g class="wire" data-w="inst"><path class="w" d="M256,505 L300,505 L300,250 L356,250" data-pts="256,505 300,505 300,250 356,250" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M256,505 L300,505 L300,250 L356,250" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="306" y="244" font-size="9.5" text-anchor="start" fill="#1f5fbf">inst[31:0] (non-stale)</text>
+<g class="wire" data-w="ifetch_fault"><path class="w" d="M256,550 L290,550 L290,320 L356,320" data-pts="256,550 290,550 290,320 356,320" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M256,550 L290,550 L290,320 L356,320" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="296" y="314" font-size="9.5" text-anchor="start" fill="#d62828">ifetch fault</text>
+<text x="32" y="492" font-size="9.2" text-anchor="start" fill="#2563eb" font-weight="bold">4x in-flight</text>
+<text x="32" y="504" font-size="9.2" text-anchor="start" fill="#2563eb">OoO responses</text>
+<text x="32" y="516" font-size="9.2" text-anchor="start" fill="#2563eb">hides latency</text>
+<g class="wire" data-w="imem_req_addr"><path class="w" d="M158,590 L158,760" data-pts="158,590 158,760" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M158,590 L158,760" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="imem_req_valid"><path class="w" d="M176,590 L176,760" data-pts="176,590 176,760" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M176,590 L176,760" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="imem_req_ready"><path class="w" d="M194,760 L194,590" data-pts="194,760 194,590" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M194,760 L194,590" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="imem_rsp_valid"><path class="w" d="M212,760 L212,590" data-pts="212,760 212,590" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M212,760 L212,590" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="imem_rsp_data"><path class="w" d="M230,760 L230,590" data-pts="230,760 230,590" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M230,760 L230,590" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="imem_rsp_err"><path class="w" d="M248,760 L248,590" data-pts="248,760 248,590" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M248,760 L248,590" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="150" y="610" font-size="9.5" text-anchor="start" fill="#1f5fbf">addr[63:0]</text>
+<text x="150" y="622" font-size="9.5" text-anchor="start" fill="#e07b00">req_valid</text>
+<text x="150" y="634" font-size="9.5" text-anchor="start" fill="#e07b00">req_ready</text>
+<g class="blk" data-b="imem"><rect x="40" y="760" width="220" height="70" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="150" y="782" font-size="13" text-anchor="middle" fill="#222" font-weight="bold">I-MEM 32 KiB</text>
+<text x="150" y="798" font-size="10" text-anchor="middle" fill="#2563eb" font-weight="bold">4x Outstanding, OoO ID Tag</text>
+<text x="150" y="813" font-size="10.5" text-anchor="middle" fill="#444">0x0000_0000-0x0000_7FFF</text></g>
+<g class="wire" data-w="br_tgt jal_tgt"><path class="w" d="M1076,525 L1076,132" data-pts="1076,525 1076,132" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round"/><path class="hit" d="M1076,525 L1076,132" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="br_tgt"><path class="w" d="M1076,132 L1076,122 L44,122 L44,285 L96,285" data-pts="1076,132 1076,122 44,122 44,285 96,285" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1076,132 L1076,122 L44,122 L44,285 L96,285" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="1076" cy="132" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="jal_tgt"><path class="w" d="M1076,132 L54,132 L54,260 L96,260" data-pts="1076,132 54,132 54,260 96,260" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1076,132 L54,132 L54,260 L96,260" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="jalr_tgt"><path class="w" d="M1180,235 L1180,142 L64,142 L64,235 L96,235" data-pts="1180,235 1180,142 64,142 64,235 96,235" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1180,235 L1180,142 L64,142 L64,235 L96,235" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="1180" cy="235" r="2.6" fill="#1f5fbf"/>
+<text x="560" y="119" font-size="10" text-anchor="start" fill="#1f5fbf">BR_TGT[63:0]  (branch redirect)</text>
+<text x="560" y="129" font-size="10" text-anchor="start" fill="#1f5fbf">JAL_TGT[63:0]</text>
+<text x="560" y="139" font-size="10" text-anchor="start" fill="#1f5fbf">JALR_TGT = alu_res &amp; ~1  (tgt[1:0]==0 checked, IALIGN=32)</text>
+<g class="wire" data-w="trap_vec"><path class="w" d="M30,700 L30,210 L96,210" data-pts="30,700 30,210 96,210" fill="none" stroke="#d62828" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M30,700 L30,210 L96,210" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="36" y="206" font-size="9.5" text-anchor="start" fill="#d62828">trap_vec</text>
+<g class="wire" data-w="rs1_idx rs2_idx inst_dec inst_imm"><path class="w" d="M416,250 L432,250" data-pts="416,250 432,250" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M416,250 L432,250" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs1_idx"><path class="w" d="M432,195 L432,220" data-pts="432,195 432,220" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round"/><path class="hit" d="M432,195 L432,220" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="rs1_idx rs2_idx"><path class="w" d="M432,220 L432,250" data-pts="432,220 432,250" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round"/><path class="hit" d="M432,220 L432,250" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="inst_dec inst_imm"><path class="w" d="M432,250 L432,280" data-pts="432,250 432,280" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round"/><path class="hit" d="M432,250 L432,280" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="inst_imm"><path class="w" d="M432,280 L432,484" data-pts="432,280 432,484" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M432,280 L432,484" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="432" cy="250" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="rs1_idx"><path class="w" d="M432,195 L640,195" data-pts="432,195 640,195" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M432,195 L640,195" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs2_idx"><path class="w" d="M432,220 L640,220" data-pts="432,220 640,220" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M432,220 L640,220" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="432" cy="220" r="2.6" fill="#1f5fbf"/>
+<text x="520" y="191" font-size="10" text-anchor="middle" fill="#1f5fbf">rs1[4:0]</text>
+<text x="520" y="216" font-size="10" text-anchor="middle" fill="#1f5fbf">rs2[4:0]</text>
+<g class="wire" data-w="inst_dec"><path class="w" d="M432,280 L446,280" data-pts="432,280 446,280" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M432,280 L446,280" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="432" cy="280" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="inst_imm"><path class="w" d="M432,484 L446,484" data-pts="432,484 446,484" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M432,484 L446,484" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="432" cy="484" r="2.6" fill="#1f5fbf"/>
+<g class="blk" data-b="decoder"><rect x="446" y="245" width="150" height="70" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="521.0" y="270.0" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">Instruction decoder</text>
+<text x="521.0" y="284.0" font-size="10.5" text-anchor="middle" fill="#444">RV64I / M / Zicsr</text>
+<text x="521.0" y="298.0" font-size="10.5" text-anchor="middle" fill="#444">opcode funct3 funct7</text></g>
+<g class="blk" data-b="ctrlgen"><rect x="446" y="330" width="150" height="60" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="521.0" y="350.0" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">Control signal gen</text>
+<text x="521.0" y="364.0" font-size="10.5" text-anchor="middle" fill="#444">alu/mem/wb/csr/md ops</text>
+<text x="521.0" y="378.0" font-size="10.5" text-anchor="middle" fill="#444">csr_addr, csr_we</text></g>
+<g class="blk" data-b="illegal"><rect x="446" y="402" width="150" height="40" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="521.0" y="426.0" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">Illegal-instr detect</text></g>
+<g class="blk" data-b="immgen"><rect x="446" y="458" width="150" height="52" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="521.0" y="481.0" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">Immediate gen</text>
+<text x="521.0" y="495.0" font-size="10.5" text-anchor="middle" fill="#444">I S B U J</text></g>
+<g class="wire" data-w="decode_flags"><path class="w" d="M521,315 L521,330" data-pts="521,315 521,330" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M521,315 L521,330" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="op_fields"><path class="w" d="M521,390 L521,402" data-pts="521,390 521,402" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M521,390 L521,402" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="id_ctrl"><path class="w" d="M596,360 L600,360 L600,593 L796,593" data-pts="596,360 600,360 600,593 796,593" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M596,360 L600,360 L600,593 L796,593" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="id_exc"><path class="w" d="M596,422 L606,422 L606,575 L796,575" data-pts="596,422 606,422 606,575 796,575" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M596,422 L606,422 L606,575 L796,575" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="imm"><path class="w" d="M596,484 L796,484" data-pts="596,484 796,484" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M596,484 L796,484" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="regfile"><rect x="640" y="170" width="140" height="200" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="710" y="232" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">REGISTER FILE</text>
+<text x="710" y="248" font-size="11" text-anchor="middle" fill="#222">32 x 64-bit</text>
+<text x="710" y="262" font-size="10.5" text-anchor="middle" fill="#444">x0 hardwired = 0</text>
+<text x="710" y="276" font-size="10.5" text-anchor="middle" fill="#444">2 read / 1 write port</text>
+<text x="644" y="198" font-size="9.5" text-anchor="start" fill="#222">ra1</text>
+<text x="644" y="223" font-size="9.5" text-anchor="start" fill="#222">ra2</text>
+<text x="644" y="318" font-size="9.5" text-anchor="start" fill="#222">wa</text>
+<text x="644" y="338" font-size="9.5" text-anchor="start" fill="#222">wdata</text>
+<text x="644" y="358" font-size="9.5" text-anchor="start" fill="#222">we</text>
+<text x="776" y="213" font-size="9.5" text-anchor="end" fill="#222">rdata1</text>
+<text x="776" y="303" font-size="9.5" text-anchor="end" fill="#222">rdata2</text></g>
+<g class="wire" data-w="rs1_val"><path class="w" d="M780,210 L796,210" data-pts="780,210 796,210" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M780,210 L796,210" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs2_val"><path class="w" d="M780,300 L796,300" data-pts="780,300 796,300" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M780,300 L796,300" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="wb_rd"><path class="w" d="M636,664 L636,315 L640,315" data-pts="636,664 636,315 640,315" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M636,664 L636,315 L640,315" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="wb_we"><path class="w" d="M624,664 L624,355 L640,355" data-pts="624,664 624,355 640,355" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M624,664 L624,355 L640,355" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="wb_data"><path class="w" d="M630,660 L630,335 L640,335" data-pts="630,660 630,335 640,335" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M630,660 L630,335 L640,335" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="pc_lane"><path class="w" d="M416,538 L796,538" data-pts="416,538 796,538" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M416,538 L796,538" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="660" y="533" font-size="10" text-anchor="start" fill="#1f5fbf">pc[63:0]</text>
+<g class="wire" data-w="rs1_to_fwdA"><path class="w" d="M856,210 L910,210" data-pts="856,210 910,210" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M856,210 L910,210" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs2_to_fwdB"><path class="w" d="M856,300 L910,300" data-pts="856,300 910,300" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M856,300 L910,300" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="fwdA"><polygon points="910,175 946,185.8 946,254.2 910,265" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="929.0" y="224.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">FWD A</text>
+<text x="913" y="214" font-size="9.5" text-anchor="start" fill="#555">0</text>
+<text x="913" y="239" font-size="9.5" text-anchor="start" fill="#555">1</text>
+<text x="913" y="262" font-size="9.5" text-anchor="start" fill="#555">2</text></g>
+<g class="blk" data-b="fwdB"><polygon points="910,285 946,296.4 946,368.6 910,380" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="929.0" y="336.5" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">FWD B</text>
+<text x="913" y="304" font-size="9.5" text-anchor="start" fill="#555">0</text>
+<text x="913" y="329" font-size="9.5" text-anchor="start" fill="#555">1</text>
+<text x="913" y="354" font-size="9.5" text-anchor="start" fill="#555">2</text></g>
+<g class="wire" data-w="fwd_exmem"><path class="w" d="M875,640 L875,235 L910,235" data-pts="875,640 875,235 910,235" fill="none" stroke="#2a9d3f" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ag)"/><path class="hit" d="M875,640 L875,235 L910,235" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="875" cy="325" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="fwd_exmem"><path class="w" d="M875,325 L910,325" data-pts="875,325 910,325" fill="none" stroke="#2a9d3f" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ag)"/><path class="hit" d="M875,325 L910,325" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="fwd_wb"><path class="w" d="M890,650 L890,258 L910,258" data-pts="890,650 890,258 910,258" fill="none" stroke="#2a9d3f" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ag)"/><path class="hit" d="M890,650 L890,258 L910,258" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="890" cy="350" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="fwd_wb"><path class="w" d="M890,350 L910,350" data-pts="890,350 910,350" fill="none" stroke="#2a9d3f" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ag)"/><path class="hit" d="M890,350 L910,350" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="fwdA_sel"><path class="w" d="M900,720 L900,160 L928,160 L928,175" data-pts="900,720 900,160 928,160 928,175" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M900,720 L900,160 L928,160 L928,175" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="906" y="170" font-size="9.5" text-anchor="start" fill="#e07b00">fwdA_sel</text>
+<g class="wire" data-w="fwdB_sel"><path class="w" d="M928,720 L928,380" data-pts="928,720 928,380" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M928,720 L928,380" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="934" y="396" font-size="9.5" text-anchor="start" fill="#e07b00">fwdB_sel</text>
+<g class="wire" data-w="rs1_fwd"><path class="w" d="M946,230 L954,230" data-pts="946,230 954,230" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M946,230 L954,230" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs1_fwd"><path class="w" d="M954,230 L954,205 L990,205" data-pts="954,230 954,205 990,205" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M954,230 L954,205 L990,205" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs1_fwd"><path class="w" d="M954,230 L954,388 L990,388" data-pts="954,230 954,388 990,388" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M954,230 L954,388 L990,388" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="954" cy="230" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="rs1_fwd"><path class="w" d="M954,388 L954,455 L1100,455" data-pts="954,388 954,455 1100,455" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M954,388 L954,455 L1100,455" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="954" cy="388" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="rs2_fwd"><path class="w" d="M946,333 L962,333" data-pts="946,333 962,333" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M946,333 L962,333" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs2_fwd"><path class="w" d="M962,333 L962,305 L990,305" data-pts="962,333 962,305 990,305" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M962,333 L962,305 L990,305" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="rs2_fwd"><path class="w" d="M962,333 L962,418 L990,418" data-pts="962,333 962,418 990,418" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M962,333 L962,418 L990,418" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="962" cy="333" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="rs2_fwd"><path class="w" d="M962,418 L962,490 L1100,490" data-pts="962,418 962,490 1100,490" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M962,418 L962,490 L1100,490" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="962" cy="418" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="rs2_fwd"><path class="w" d="M962,490 L962,611 L1336,611" data-pts="962,490 962,611 1336,611" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M962,490 L962,611 L1336,611" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="962" cy="490" r="2.6" fill="#1f5fbf"/>
+<g class="blk" data-b="opA"><polygon points="990,180 1022,188.4 1022,241.6 990,250" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1007.0" y="219.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">A</text>
+<text x="993" y="209" font-size="9.5" text-anchor="start" fill="#555">RS1</text>
+<text x="993" y="239" font-size="9.5" text-anchor="start" fill="#555">PC</text></g>
+<g class="blk" data-b="opB"><polygon points="990,290 1022,300.8 1022,369.2 990,380" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1007.0" y="339.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">B</text>
+<text x="993" y="309" font-size="9.5" text-anchor="start" fill="#555">RS2</text>
+<text x="993" y="354" font-size="9.5" text-anchor="start" fill="#555">IMM</text></g>
+<g class="wire" data-w="pc_ex"><path class="w" d="M970,538 L970,235 L990,235" data-pts="970,538 970,235 990,235" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M970,538 L970,235 L990,235" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="970" cy="538" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="imm_ex"><path class="w" d="M856,484 L978,484" data-pts="856,484 978,484" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M856,484 L978,484" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="imm_ex"><path class="w" d="M978,484 L978,350 L990,350" data-pts="978,484 978,350 990,350" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M978,484 L978,350 L990,350" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="978" cy="484" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="imm_ex"><path class="w" d="M978,484 L978,512 L990,512" data-pts="978,484 978,512 990,512" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M978,484 L978,512 L990,512" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="pc_ex"><path class="w" d="M856,538 L990,538" data-pts="856,538 990,538" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M856,538 L990,538" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="tgt_add"><polygon points="990,500 1050,512.5 1050,537.5 990,550 990,530.0 1000.8,525.0 990,520.0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1027.2" y="530.0" font-size="15" text-anchor="middle" fill="#222" font-weight="bold">+</text></g>
+<text x="1020" y="495" font-size="9.5" text-anchor="middle" fill="#444">pc+imm</text>
+<g class="wire" data-w="br_tgt jal_tgt"><path class="w" d="M1050,525 L1076,525" data-pts="1050,525 1076,525" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1050,525 L1076,525" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="opA_out"><path class="w" d="M1022,215 L1090,215 L1090,200 L1100,200" data-pts="1022,215 1090,215 1090,200 1100,200" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1022,215 L1090,215 L1090,200 L1100,200" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="opB_out"><path class="w" d="M1022,335 L1064,335 L1064,275 L1100,275" data-pts="1022,335 1064,335 1064,275 1100,275" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1022,335 L1064,335 L1064,275 L1100,275" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="alu"><polygon points="1100,170 1170,198.6 1170,271.4 1100,300 1100,250.6 1114.0,235.0 1100,219.4" fill="#fff" stroke="#222" stroke-width="1.5"/></g>
+<text x="1138" y="245" font-size="10" text-anchor="middle" fill="#222" font-weight="bold">64-bit</text>
+<text x="1138" y="257" font-size="10" text-anchor="middle" fill="#222" font-weight="bold">ALU</text>
+<g class="wire" data-w="alu_op"><path class="w" d="M1135,152 L1135,182" data-pts="1135,152 1135,182" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1135,152 L1135,182" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1141" y="150" font-size="9.5" text-anchor="start" fill="#e07b00">alu_op</text>
+<g class="wire" data-w="alu_res jalr_tgt"><path class="w" d="M1170,235 L1180,235" data-pts="1170,235 1180,235" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round"/><path class="hit" d="M1170,235 L1180,235" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="alu_res"><path class="w" d="M1180,235 L1180,205 L1255,205" data-pts="1180,235 1180,205 1255,205" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1180,235 L1180,205 L1255,205" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="ea"><rect x="1100" y="310" width="70" height="30" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1135.0" y="322.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">Eff-addr</text>
+<text x="1135.0" y="336.0" font-size="10.5" text-anchor="middle" fill="#444">rs1+imm</text></g>
+<g class="wire" data-w="alu_res"><path class="w" d="M1135,300 L1135,310" data-pts="1135,300 1135,310" fill="none" stroke="#1f5fbf" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1135,300 L1135,310" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="cmp"><rect x="990" y="370" width="70" height="70" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1025.0" y="395.0" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">Branch cmp</text>
+<text x="1025.0" y="409.0" font-size="10.5" text-anchor="middle" fill="#444">EQ LT LTU</text>
+<text x="1025.0" y="423.0" font-size="10.5" text-anchor="middle" fill="#444">GE GEU</text></g>
+<g class="blk" data-b="brdec"><rect x="1096" y="366" width="84" height="72" rx="2" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="1138.0" y="383.0" font-size="10" text-anchor="middle" fill="#1e3a8a" font-weight="bold">Branch / Pred</text>
+<text x="1138.0" y="396.0" font-size="9.5" text-anchor="middle" fill="#222">Mispred Check</text>
+<text x="1138.0" y="409.0" font-size="9" text-anchor="middle" fill="#2563eb">BTB/RAS train</text>
+<text x="1138.0" y="422.0" font-size="9" text-anchor="middle" fill="#444">tgt align (c.0)</text></g>
+<g class="wire" data-w="btb_upd"><path class="w" d="M1138,366 L1138,114 L255,114 L255,150" data-pts="1138,366 1138,114 255,114 255,150" fill="none" stroke="#e07b00" stroke-width="1.4" stroke-dasharray="4 2" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1138,366 L1138,114 255,114 255,150" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="450" y="111" font-size="9.5" text-anchor="start" fill="#e07b00" font-weight="bold">btb_upd / ras_recover (train on EX branch/jump resolution)</text>
+<g class="wire" data-w="cmp_flags"><path class="w" d="M1060,405 L1100,405" data-pts="1060,405 1100,405" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1060,405 L1100,405" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="br_taken"><path class="w" d="M1170,395 L1186,395" data-pts="1170,395 1186,395" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1170,395 L1186,395" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1190" y="393" font-size="9.5" text-anchor="start" fill="#e07b00">mispred</text>
+<text x="1190" y="405" font-size="9.5" text-anchor="start" fill="#e07b00">-> CTRL</text>
+<g class="wire" data-w="exc_cause0"><path class="w" d="M1170,425 L1186,425" data-pts="1170,425 1186,425" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1170,425 L1186,425" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1190" y="429" font-size="9.5" text-anchor="start" fill="#d62828">exc cause 0</text>
+<g class="blk" data-b="mul_pipe"><rect x="1100" y="446" width="125" height="42" rx="2" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="1162.5" y="462.0" font-size="9.8" text-anchor="middle" fill="#1e3a8a" font-weight="bold">PIPELINED 64x64 MUL</text>
+<text x="1162.5" y="476.0" font-size="9.2" text-anchor="middle" fill="#334155">2-3 cyc DSP (MUL/MULH/W)</text></g>
+<g class="blk" data-b="div_r4"><rect x="1100" y="494" width="125" height="44" rx="2" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="1162.5" y="510.0" font-size="9.8" text-anchor="middle" fill="#1e3a8a" font-weight="bold">RADIX-4 EARLY-OUT DIV</text>
+<text x="1162.5" y="524.0" font-size="9.2" text-anchor="middle" fill="#334155">2b/cyc + CLZ (8-34 cyc)</text></g>
+<g class="wire" data-w="mul_result"><path class="w" d="M1186,446 L1186,232 L1255,232" data-pts="1186,446 1186,232 1255,232" fill="none" stroke="#1f5fbf" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1186,446 L1186,232 1255,232" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="div_result"><path class="w" d="M1225,516 L1231,516 L1231,256 L1255,256" data-pts="1225,516 1231,516 1231,256 1255,256" fill="none" stroke="#1f5fbf" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1225,516 L1231,516 1231,256 1255,256" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1196" y="300" font-size="9.5" text-anchor="start" fill="#1f5fbf">mul/div res</text>
+<text x="1100" y="447" font-size="9.5" text-anchor="start" fill="#e07b00">mul_busy / div_busy -> CTRL</text>
+<g class="blk" data-b="csr_op"><rect x="1235" y="450" width="90" height="90" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1280.0" y="478.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">CSR op logic</text>
+<text x="1280.0" y="492.0" font-size="10.5" text-anchor="middle" fill="#444">RW RS RC</text>
+<text x="1280.0" y="506.0" font-size="10.5" text-anchor="middle" fill="#444">RWI RSI RCI</text>
+<text x="1280.0" y="520.0" font-size="10.5" text-anchor="middle" fill="#444">read in EX only</text></g>
+<g class="blk" data-b="exres"><polygon points="1255,185 1289,195.8 1289,264.2 1255,275" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1273.0" y="234.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">RES</text>
+<text x="1258" y="208" font-size="9" text-anchor="start" fill="#555">ALU</text>
+<text x="1258" y="234" font-size="9" text-anchor="start" fill="#2563eb">MUL</text>
+<text x="1258" y="259" font-size="9" text-anchor="start" fill="#2563eb">DIV</text></g>
+<g class="wire" data-w="ex_res"><path class="w" d="M1289,230 L1336,230" data-pts="1289,230 1336,230" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1289,230 L1336,230" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="csr_rd"><path class="w" d="M1305,450 L1305,330 L1336,330" data-pts="1305,450 1305,330 1336,330" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1305,450 L1305,330 L1336,330" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="csr_new"><path class="w" d="M1290,450 L1290,350 L1336,350" data-pts="1290,450 1290,350 1336,350" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1290,450 L1290,350 L1336,350" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="link"><rect x="1100" y="542" width="60" height="30" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1130.0" y="554.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">PC+4</text>
+<text x="1130.0" y="568.0" font-size="10.5" text-anchor="middle" fill="#444">(link)</text></g>
+<g class="wire" data-w="pc_ex"><path class="w" d="M970,538 L970,557 L1100,557" data-pts="970,538 970,557 1100,557" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M970,538 L970,557 L1100,557" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="link_out"><path class="w" d="M1160,557 L1336,557" data-pts="1160,557 1336,557" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1160,557 L1336,557" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_ex"><path class="w" d="M856,575 L1336,575" data-pts="856,575 1336,575" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M856,575 L1336,575" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="ex_ctrl"><rect x="1100" y="582" width="90" height="22" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1145.0" y="597.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">EX ctrl</text></g>
+<g class="wire" data-w="ctrl_ex_in"><path class="w" d="M856,593 L1100,593" data-pts="856,593 1100,593" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M856,593 L1100,593" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="ctrl_exmem csr_ctl"><path class="w" d="M1190,593 L1230,593" data-pts="1190,593 1230,593" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round"/><path class="hit" d="M1190,593 L1230,593" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="ctrl_exmem"><path class="w" d="M1230,593 L1336,593" data-pts="1230,593 1336,593" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1230,593 L1336,593" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="csr_ctl"><path class="w" d="M1230,593 L1230,520 L1235,520" data-pts="1230,593 1230,520 1235,520" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1230,593 L1230,520 L1235,520" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="1230" cy="593" r="2.6" fill="#e07b00"/>
+<text x="1100" y="625" font-size="9.5" text-anchor="start" fill="#e07b00">start/hold/valid from CTRL</text>
+<g class="wire" data-w="csr_raddr"><path class="w" d="M1245,540 L1245,735" data-pts="1245,540 1245,735" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1245,540 L1245,735" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="csr_rdata"><path class="w" d="M1268,735 L1268,540" data-pts="1268,735 1268,540" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1268,735 L1268,540" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1240" y="552" font-size="9.5" text-anchor="end" fill="#e07b00">csr_raddr[11:0]</text>
+<text x="1274" y="552" font-size="9.5" text-anchor="start" fill="#1f5fbf">csr_rdata</text>
+<g class="blk" data-b="dmem_ctrl"><rect x="1470" y="196" width="160" height="434" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1550" y="213" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">D-MEM INTERFACE CTRL</text></g>
+<g class="blk" data-b="dm_align"><rect x="1478" y="222" width="144" height="40" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1550.0" y="239.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">Align/size check</text>
+<text x="1550.0" y="253.0" font-size="10.5" text-anchor="middle" fill="#444">misaligned: trap, no req</text></g>
+<g class="blk" data-b="dm_issue"><rect x="1478" y="266" width="144" height="40" rx="0" fill="#fff" stroke="#777" stroke-width="1.3"/>
+<text x="1550.0" y="283.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">Request issue FSM</text>
+<text x="1550.0" y="297.0" font-size="10.5" text-anchor="middle" fill="#444">req_valid/ready, once</text></g>
+<g class="blk" data-b="dm_store_buf"><rect x="1478" y="310" width="144" height="46" rx="2" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="1550.0" y="325.0" font-size="9.6" text-anchor="middle" fill="#1e3a8a" font-weight="bold">Post-Retire Store Buffer</text>
+<text x="1550.0" y="338.0" font-size="9" text-anchor="middle" fill="#334155">1-entry {addr,data,strb}</text>
+<text x="1550.0" y="350.0" font-size="8.8" text-anchor="middle" fill="#2563eb">async drain after WB retire</text></g>
+<g class="blk" data-b="dm_strobe"><rect x="1478" y="360" width="144" height="36" rx="0" fill="#fff" stroke="#777" stroke-width="1.3"/>
+<text x="1550.0" y="375.0" font-size="10" text-anchor="middle" fill="#222" font-weight="bold">Strobe / store fmt</text>
+<text x="1550.0" y="388.0" font-size="9.5" text-anchor="middle" fill="#444">req_strb[7:0] SB..SD</text></g>
+<g class="blk" data-b="dm_resp"><rect x="1478" y="400" width="144" height="36" rx="0" fill="#fff" stroke="#777" stroke-width="1.3"/>
+<text x="1550.0" y="415.0" font-size="10" text-anchor="middle" fill="#222" font-weight="bold">Response handshake</text>
+<text x="1550.0" y="428.0" font-size="9.5" text-anchor="middle" fill="#444">rsp_valid/ready, err</text></g>
+<g class="blk" data-b="dm_load"><rect x="1478" y="440" width="144" height="58" rx="0" fill="#fff" stroke="#2a9d3f" stroke-width="1.4"/>
+<text x="1550.0" y="456.0" font-size="10" text-anchor="middle" fill="#222" font-weight="bold">Load Fmt + SB Fwd</text>
+<text x="1550.0" y="470.0" font-size="9.2" text-anchor="middle" fill="#2a9d3f" font-weight="bold">Store-to-Load Forwarding</text>
+<text x="1550.0" y="484.0" font-size="9.5" text-anchor="middle" fill="#444">LB LBU LH LHU LW LWU LD</text></g>
+<text x="1550" y="515" font-size="9.5" text-anchor="middle" fill="#2563eb" font-weight="bold">NON-BLOCKING STORES</text>
+<text x="1550" y="528" font-size="9.2" text-anchor="middle" fill="#334155">alloc at WB (valid &amp; ~exc)</text>
+<text x="1550" y="540" font-size="9.2" text-anchor="middle" fill="#334155">precise exceptions kept;</text>
+<text x="1550" y="552" font-size="9.2" text-anchor="middle" fill="#334155">stall only if SB full/MMIO</text>
+<text x="1550" y="564" font-size="9.2" text-anchor="middle" fill="#2a9d3f">loads fwd matching SB bytes</text>
+<g class="wire" data-w="mem_addr alu_pass"><path class="w" d="M1396,230 L1415,230" data-pts="1396,230 1415,230" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round"/><path class="hit" d="M1396,230 L1415,230" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="mem_addr"><path class="w" d="M1415,230 L1470,230" data-pts="1415,230 1470,230" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1415,230 L1470,230" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="1415" cy="230" r="2.6" fill="#1f5fbf"/>
+<g class="wire" data-w="alu_pass"><path class="w" d="M1415,230 L1415,170 L1637,170 L1637,230 L1646,230" data-pts="1415,230 1415,170 1637,170 1637,230 1646,230" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1415,230 L1415,170 L1637,170 L1637,230 L1646,230" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="csr_rd_pass"><path class="w" d="M1396,330 L1410,330 L1410,178 L1641,178 L1641,330 L1646,330" data-pts="1396,330 1410,330 1410,178 1641,178 1641,330 1646,330" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1396,330 L1410,330 L1410,178 L1641,178 L1641,330 L1646,330" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="csr_new_pass"><path class="w" d="M1396,350 L1420,350 L1420,192 L1633,192 L1633,350 L1646,350" data-pts="1396,350 1420,350 1420,192 1633,192 1633,350 1646,350" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1396,350 L1420,350 L1420,192 L1633,192 L1633,350 L1646,350" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="link_pass"><path class="w" d="M1396,557 L1405,557 L1405,186 L1645,186 L1645,557 L1646,557" data-pts="1396,557 1405,557 1405,186 1645,186 1645,557 1646,557" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1396,557 L1405,557 L1405,186 L1645,186 L1645,557 L1646,557" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_exmem"><path class="w" d="M1396,575 L1470,575" data-pts="1396,575 1470,575" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1396,575 L1470,575" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="ctrl_dmem"><path class="w" d="M1396,593 L1470,593" data-pts="1396,593 1470,593" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1396,593 L1470,593" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="st_data_mem"><path class="w" d="M1396,611 L1470,611" data-pts="1396,611 1470,611" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1396,611 L1470,611" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="load_res"><path class="w" d="M1630,470 L1646,470" data-pts="1630,470 1646,470" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1630,470 L1646,470" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_memwb"><path class="w" d="M1630,575 L1646,575" data-pts="1630,575 1646,575" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1630,575 L1646,575" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="ctrl_memwb"><path class="w" d="M1630,593 L1646,593" data-pts="1630,593 1646,593" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1630,593 L1646,593" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="dmem"><rect x="1440" y="760" width="170" height="70" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1525" y="782" font-size="13" text-anchor="middle" fill="#222" font-weight="bold">D-MEM 32 KiB</text>
+<text x="1525" y="797" font-size="10.5" text-anchor="middle" fill="#444">4096 x 64b, 8 byte strobes</text>
+<text x="1525" y="812" font-size="10.5" text-anchor="middle" fill="#444">0x0000_8000-0x0000_FFFF</text></g>
+<g class="wire" data-w="dmem_req_addr"><path class="w" d="M1484,630 L1484,760" data-pts="1484,630 1484,760" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1484,630 L1484,760" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="dmem_req_wdata"><path class="w" d="M1496,630 L1496,760" data-pts="1496,630 1496,760" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1496,630 L1496,760" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="dmem_req_strb"><path class="w" d="M1508,630 L1508,760" data-pts="1508,630 1508,760" fill="none" stroke="#1f5fbf" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1508,630 L1508,760" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="dmem_req_ctl"><path class="w" d="M1520,630 L1520,760" data-pts="1520,630 1520,760" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1520,630 L1520,760" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="dmem_rsp_rdata"><path class="w" d="M1560,760 L1560,630" data-pts="1560,760 1560,630" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1560,760 L1560,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="dmem_rsp_valid"><path class="w" d="M1572,760 L1572,630" data-pts="1572,760 1572,630" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1572,760 L1572,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="dmem_rsp_err"><path class="w" d="M1584,760 L1584,630" data-pts="1584,760 1584,630" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1584,760 L1584,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="dmem_req_ready"><path class="w" d="M1596,760 L1596,630" data-pts="1596,760 1596,630" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1596,760 L1596,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1474" y="652" font-size="9.5" text-anchor="start" fill="#1f5fbf">req: addr/wdata/strb/valid/write</text>
+<text x="1474" y="742" font-size="9.5" text-anchor="start" fill="#1f5fbf">rsp: rdata[63:0] valid err</text>
+<g class="wire" data-w="dmem_status"><path class="w" d="M1618,630 L1618,925" data-pts="1618,630 1618,925" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1618,630 L1618,925" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1624" y="880" font-size="9.5" text-anchor="start" fill="#e07b00">dmem_busy/err</text>
+<g class="wire" data-w="sb_commit"><path class="w" d="M1810,555 L1716,555 L1716,333 L1622,333" data-pts="1810,555 1716,555 1716,333 1622,333" fill="none" stroke="#e07b00" stroke-width="1.5" stroke-dasharray="4 2" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1810,555 L1716,555 1716,333 1622,333" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="wbmux"><polygon points="1735,205 1775,250.6 1775,539.4 1735,585" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1756.0" y="399.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">WB MUX</text>
+<text x="1738" y="234" font-size="9.5" text-anchor="start" fill="#555">ALU</text>
+<text x="1738" y="334" font-size="9.5" text-anchor="start" fill="#555">CSR</text>
+<text x="1738" y="474" font-size="9.5" text-anchor="start" fill="#555">LOAD</text>
+<text x="1738" y="561" font-size="9.5" text-anchor="start" fill="#555">PC+4</text></g>
+<g class="wire" data-w="wb_alu"><path class="w" d="M1706,230 L1735,230" data-pts="1706,230 1735,230" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1706,230 L1735,230" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="wb_csr"><path class="w" d="M1706,330 L1735,330" data-pts="1706,330 1735,330" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1706,330 L1735,330" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="wb_load"><path class="w" d="M1706,470 L1735,470" data-pts="1706,470 1735,470" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1706,470 L1735,470" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="wb_pc4"><path class="w" d="M1706,557 L1735,557" data-pts="1706,557 1735,557" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1706,557 L1735,557" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1755" y="215" font-size="9.5" text-anchor="middle" fill="#e07b00">wb_sel</text>
+<g class="wire" data-w="wb_data"><path class="w" d="M1775,395 L1796,395 L1796,660 L630,660" data-pts="1775,395 1796,395 1796,660 630,660" fill="none" stroke="#1f5fbf" stroke-width="3.4" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1775,395 L1796,395 L1796,660 L630,660" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="fwd_wb"><path class="w" d="M1796,395 L1796,648 L890,648" data-pts="1796,395 1796,648 890,648" fill="none" stroke="#2a9d3f" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ag)"/><path class="hit" d="M1796,395 L1796,648 L890,648" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="1796" cy="395" r="2.6" fill="#1f5fbf"/>
+<text x="1100" y="657" font-size="10" text-anchor="start" fill="#1f5fbf">wb_data[63:0] -> register file write port</text>
+<text x="1100" y="645" font-size="10" text-anchor="start" fill="#2a9d3f">forward: MEM/WB result (incl. CSR rd, load)</text>
+<g class="wire" data-w="wb_ctrl wb_exc"><path class="w" d="M1706,593 L1790,593 L1790,575" data-pts="1706,593 1790,593 1790,575" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round"/><path class="hit" d="M1706,593 L1790,593 L1790,575" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="wb_ctrl"><path class="w" d="M1790,575 L1790,435 L1810,435" data-pts="1790,575 1790,435 1810,435" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1790,575 L1790,435 L1810,435" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="wb_exc"><path class="w" d="M1790,575 L1810,575" data-pts="1790,575 1810,575" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1790,575 L1810,575" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="1790" cy="575" r="2.6" fill="#d62828"/>
+<g class="blk" data-b="regwrite"><rect x="1810" y="400" width="82" height="70" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1851.0" y="432.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">Reg write</text>
+<text x="1851.0" y="446.0" font-size="10.5" text-anchor="middle" fill="#444">rd[4:0] we</text></g>
+<g class="blk" data-b="retire"><rect x="1810" y="500" width="82" height="90" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1851.0" y="528.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">RETIRE</text>
+<text x="1851.0" y="542.0" font-size="10.5" text-anchor="middle" fill="#444">valid &amp; ~exc</text>
+<text x="1851.0" y="556.0" font-size="10.5" text-anchor="middle" fill="#444">store rsp ok</text>
+<text x="1851.0" y="570.0" font-size="10.5" text-anchor="middle" fill="#444">minstret+1</text></g>
+<g class="blk" data-b="csrcommit"><rect x="1810" y="290" width="82" height="90" rx="0" fill="#fff" stroke="#e07b00" stroke-width="1.3"/>
+<text x="1851.0" y="318.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">CSR commit</text>
+<text x="1851.0" y="332.0" font-size="10.5" text-anchor="middle" fill="#444">addr, wdata</text>
+<text x="1851.0" y="346.0" font-size="10.5" text-anchor="middle" fill="#444">we: retire</text>
+<text x="1851.0" y="360.0" font-size="10.5" text-anchor="middle" fill="#444">only</text></g>
+<g class="wire" data-w="csr_commit_in"><path class="w" d="M1706,350 L1722,350 L1722,196 L1850,196 L1850,290" data-pts="1706,350 1722,350 1722,196 1850,196 1850,290" fill="none" stroke="#1f5fbf" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ab)"/><path class="hit" d="M1706,350 L1722,350 L1722,196 L1850,196 L1850,290" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="csr_commit"><path class="w" d="M1892,335 L1899,335 L1899,675 L1000,675 L1000,735" data-pts="1892,335 1899,335 1899,675 1000,675 1000,735" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1892,335 L1899,335 L1899,675 L1000,675 L1000,735" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1300" y="672" font-size="10" text-anchor="start" fill="#e07b00">csr_commit {addr,wdata,we} at WB</text>
+<g class="wire" data-w="wb_rd wb_we"><path class="w" d="M1892,435 L1896,435 L1896,664 L636,664" data-pts="1892,435 1896,435 1896,664 636,664" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round"/><path class="hit" d="M1892,435 L1896,435 L1896,664 L636,664" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="wb_we"><path class="w" d="M636,664 L624,664" data-pts="636,664 624,664" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M636,664 L624,664" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1100" y="669" font-size="10" text-anchor="start" fill="#e07b00">wb_rd[4:0], wb_we</text>
+<g class="wire" data-w="retire_pulse"><path class="w" d="M1850,590 L1850,680 L960,680 L960,735" data-pts="1850,590 1850,680 960,680 960,735" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1850,590 L1850,680 L960,680 L960,735" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1360" y="677" font-size="10" text-anchor="start" fill="#e07b00">retire pulse -> minstret</text>
+<circle cx="1400" cy="230" r="2.6" fill="#2a9d3f"/>
+<g class="wire" data-w="fwd_exmem"><path class="w" d="M1400,230 L1400,640 L875,640" data-pts="1400,230 1400,640 875,640" fill="none" stroke="#2a9d3f" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ag)"/><path class="hit" d="M1400,230 L1400,640 L875,640" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1100" y="636" font-size="10" text-anchor="start" fill="#2a9d3f">forward: EX/MEM (ALU/MD, CSR rd, link); never a load</text>
+<g class="blk" data-b="haz"><rect x="300" y="735" width="430" height="160" rx="0" fill="#fff" stroke="#222" stroke-width="1.3" stroke-dasharray="6 3"/>
+<text x="515" y="750" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">HAZARD / FORWARDING UNIT</text></g>
+<g class="blk" data-b="haz_fwd"><rect x="310" y="756" width="200" height="38" rx="0" fill="#fff" stroke="#2a9d3f" stroke-width="1.3"/>
+<text x="410.0" y="772.0" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">Forwarding unit</text>
+<text x="410.0" y="786.0" font-size="10.5" text-anchor="middle" fill="#444">fwdA/B_sel, x0 mask, age</text></g>
+<g class="blk" data-b="haz_ready"><rect x="520" y="756" width="200" height="38" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="620.0" y="772.0" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">Operand-readiness</text>
+<text x="620.0" y="786.0" font-size="10.5" text-anchor="middle" fill="#444">stall only if not ready</text></g>
+<g class="blk" data-b="haz_raw"><rect x="310" y="800" width="200" height="38" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="410.0" y="816.0" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">RAW hazard detect</text>
+<text x="410.0" y="830.0" font-size="10.5" text-anchor="middle" fill="#444">EX/MEM, MEM/WB match</text></g>
+<g class="blk" data-b="haz_lu"><rect x="520" y="800" width="200" height="38" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="620.0" y="816.0" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">Load-use stall</text>
+<text x="620.0" y="830.0" font-size="10.5" text-anchor="middle" fill="#444">load data not yet ready</text></g>
+<g class="blk" data-b="haz_csr"><rect x="310" y="844" width="200" height="38" rx="0" fill="#fff" stroke="#e07b00" stroke-width="1.3"/>
+<text x="410.0" y="860.0" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">CSR interlock</text>
+<text x="410.0" y="874.0" font-size="10.5" text-anchor="middle" fill="#444">CSR rd waits older CSR wr</text></g>
+<g class="blk" data-b="haz_store"><rect x="520" y="844" width="200" height="38" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="620.0" y="860.0" font-size="10.5" text-anchor="middle" fill="#1e3a8a" font-weight="bold">Store-Buf Full / MMIO Lock</text>
+<text x="620.0" y="874.0" font-size="9.8" text-anchor="middle" fill="#444">stall only if SB full or MMIO</text></g>
+<g class="wire" data-w="hazard_src"><path class="w" d="M1656,720 L500,720 L500,735" data-pts="1656,720 500,720 500,735" fill="none" stroke="#e07b00" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1656,720 L500,720 L500,735" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="hazard_src"><path class="w" d="M816,630 L816,720" data-pts="816,630 816,720" fill="none" stroke="#e07b00" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M816,630 L816,720" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="hazard_src"><path class="w" d="M1356,630 L1356,720" data-pts="1356,630 1356,720" fill="none" stroke="#e07b00" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M1356,630 L1356,720" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="hazard_src"><path class="w" d="M1656,630 L1656,720" data-pts="1656,630 1656,720" fill="none" stroke="#e07b00" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M1656,630 L1656,720" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1000" y="716" font-size="9.5" text-anchor="start" fill="#e07b00">src/dst regs, valid, is_load, csr_wr/mret pending, store_pending</text>
+<g class="wire" data-w="hazard_stall"><path class="w" d="M515,895 L515,925" data-pts="515,895 515,925" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M515,895 L515,925" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="csrtrap"><rect x="760" y="735" width="570" height="160" rx="0" fill="#fff" stroke="#222" stroke-width="1.3" stroke-dasharray="6 3"/>
+<text x="1045" y="750" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">CSR / TRAP / INTERRUPT SUBSYSTEM</text></g>
+<g class="blk" data-b="csrbank"><rect x="770" y="758" width="230" height="128" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="885" y="772" font-size="10" text-anchor="middle" fill="#222" font-weight="bold">CSR BANK (separate from RF)</text>
+<text x="780" y="790" font-size="10.5" text-anchor="start" fill="#222">mstatus</text>
+<text x="780" y="804" font-size="10.5" text-anchor="start" fill="#222">misa</text>
+<text x="780" y="818" font-size="10.5" text-anchor="start" fill="#222">mie</text>
+<text x="780" y="832" font-size="10.5" text-anchor="start" fill="#222">mtvec</text>
+<text x="780" y="846" font-size="10.5" text-anchor="start" fill="#222">mscratch</text>
+<text x="780" y="860" font-size="10.5" text-anchor="start" fill="#222">mepc</text>
+<text x="890" y="790" font-size="10.5" text-anchor="start" fill="#222">mcause</text>
+<text x="890" y="804" font-size="10.5" text-anchor="start" fill="#222">mtval</text>
+<text x="890" y="818" font-size="10.5" text-anchor="start" fill="#222">mip</text>
+<text x="890" y="832" font-size="10.5" text-anchor="start" fill="#222">mcycle</text>
+<text x="890" y="846" font-size="10.5" text-anchor="start" fill="#222">minstret</text>
+<text x="890" y="860" font-size="10.5" text-anchor="start" fill="#222">id regs</text></g>
+<g class="blk" data-b="pc_redirect"><rect x="1010" y="758" width="150" height="36" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1085.0" y="773.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">PC redirect</text>
+<text x="1085.0" y="787.0" font-size="10.5" text-anchor="middle" fill="#444">mtvec BASE / mepc</text></g>
+<g class="blk" data-b="irq"><rect x="1166" y="758" width="150" height="36" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1241.0" y="773.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">Interrupt accept</text>
+<text x="1241.0" y="787.0" font-size="10.5" text-anchor="middle" fill="#444">boundary, MEI>MSI>MTI</text></g>
+<g class="blk" data-b="exc_arb"><rect x="1010" y="800" width="150" height="36" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1085.0" y="815.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">Exception arbiter</text>
+<text x="1085.0" y="829.0" font-size="10.5" text-anchor="middle" fill="#444">oldest age wins</text></g>
+<g class="blk" data-b="trap_entry"><rect x="1166" y="800" width="150" height="36" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1241.0" y="815.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">Trap entry</text>
+<text x="1241.0" y="829.0" font-size="10.5" text-anchor="middle" fill="#444">mepc mcause mtval</text></g>
+<g class="blk" data-b="mstatus"><rect x="1010" y="842" width="150" height="36" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1085.0" y="857.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">mstatus update</text>
+<text x="1085.0" y="871.0" font-size="10.5" text-anchor="middle" fill="#444">MPIE&lt;-MIE MIE&lt;-0 MPP=M</text></g>
+<g class="blk" data-b="mret"><rect x="1166" y="842" width="150" height="36" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1241.0" y="857.0" font-size="10.5" text-anchor="middle" fill="#222" font-weight="bold">MRET restore</text>
+<text x="1241.0" y="871.0" font-size="10.5" text-anchor="middle" fill="#444">MIE&lt;-MPIE, PC&lt;-mepc</text></g>
+<g class="wire" data-w="trap_vec"><path class="w" d="M1085,758 L1085,690 L30,690 L30,700" data-pts="1085,758 1085,690 30,690 30,700" fill="none" stroke="#d62828" stroke-width="2.4" stroke-linejoin="round"/><path class="hit" d="M1085,758 L1085,690 L30,690 L30,700" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="arb_pcredir"><path class="w" d="M1085,800 L1085,794" data-pts="1085,800 1085,794" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1085,800 L1085,794" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="arb_entry"><path class="w" d="M1160,818 L1166,818" data-pts="1160,818 1166,818" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1160,818 L1166,818" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="entry_mret"><path class="w" d="M1241,836 L1241,842" data-pts="1241,836 1241,842" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1241,836 L1241,842" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="arb_mstatus"><path class="w" d="M1085,836 L1085,842" data-pts="1085,836 1085,842" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1085,836 L1085,842" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="mstatus_bank"><path class="w" d="M1010,860 L1000,860" data-pts="1010,860 1000,860" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1010,860 L1000,860" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="redirect_bank"><path class="w" d="M1010,776 L1000,776" data-pts="1010,776 1000,776" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M1010,776 L1000,776" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="irq_msip"><path class="w" d="M1352,764 L1317,764" data-pts="1352,764 1317,764" fill="none" stroke="#d62828" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1352,764 L1317,764" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1356" y="768" font-size="10" text-anchor="start" fill="#d62828">msip_i</text>
+<g class="wire" data-w="irq_mtip"><path class="w" d="M1352,776 L1317,776" data-pts="1352,776 1317,776" fill="none" stroke="#d62828" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1352,776 L1317,776" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1356" y="780" font-size="10" text-anchor="start" fill="#d62828">mtip_i</text>
+<g class="wire" data-w="irq_meip"><path class="w" d="M1352,788 L1317,788" data-pts="1352,788 1317,788" fill="none" stroke="#d62828" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1352,788 L1317,788" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1356" y="792" font-size="10" text-anchor="start" fill="#d62828">meip_i</text>
+<text x="300" y="686" font-size="10" text-anchor="start" fill="#d62828">trap_vec = mtvec.BASE (Direct) / mepc on MRET -> PC mux (trap redirect, not branch redirect)</text>
+<g class="wire" data-w="exc_info"><path class="w" d="M366,728 L1005,728" data-pts="366,728 1005,728" fill="none" stroke="#d62828" stroke-width="1.4" stroke-linejoin="round"/><path class="hit" d="M366,728 L1005,728" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="exc_info"><path class="w" d="M1005,728 L1005,818 L1010,818" data-pts="1005,728 1005,818 1010,818" fill="none" stroke="#d62828" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M1005,728 L1005,818 L1010,818" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_info"><path class="w" d="M1666,728 L1005,728" data-pts="1666,728 1005,728" fill="none" stroke="#d62828" stroke-width="1.4" stroke-linejoin="round"/><path class="hit" d="M1666,728 L1005,728" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_info"><path class="w" d="M366,630 L366,728" data-pts="366,630 366,728" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M366,630 L366,728" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_info"><path class="w" d="M806,630 L806,728" data-pts="806,630 806,728" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M806,630 L806,728" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_info"><path class="w" d="M1346,630 L1346,728" data-pts="1346,630 1346,728" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M1346,630 L1346,728" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="wire" data-w="exc_info"><path class="w" d="M1666,630 L1666,728" data-pts="1666,630 1666,728" fill="none" stroke="#d62828" stroke-width="1.2" stroke-linejoin="round"/><path class="hit" d="M1666,630 L1666,728" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="380" y="724" font-size="9.5" text-anchor="start" fill="#d62828">exc+age -> arbiter</text>
+<g class="wire" data-w="trap_req"><path class="w" d="M900,895 L900,925" data-pts="900,895 900,925" fill="none" stroke="#d62828" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M900,895 L900,925" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<g class="blk" data-b="ctrl"><rect x="300" y="925" width="1340" height="130" rx="0" fill="#fff" stroke="#e07b00" stroke-width="2"/>
+<text x="970" y="941" font-size="13" text-anchor="middle" fill="#e07b00" font-weight="bold">CENTRAL PIPELINE CONTROLLER</text></g>
+<g class="blk" data-b="ctrl_arb"><rect x="316" y="950" width="290" height="52" rx="0" fill="#fff" stroke="#e07b00" stroke-width="1.3"/>
+<text x="461.0" y="973.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="bold">Age-aware arbitration</text>
+<text x="461.0" y="987.0" font-size="10.5" text-anchor="middle" fill="#444">reset > older exc > redirect > int</text></g>
+<g class="blk" data-b="ctrl_stall"><rect x="616" y="950" width="270" height="52" rx="0" fill="#fff" stroke="#e07b00" stroke-width="1.3"/>
+<text x="751.0" y="973.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="bold">Selective stall / hold</text>
+<text x="751.0" y="987.0" font-size="9.8" text-anchor="middle" fill="#444">FIFO empty, MUL/DIV, RAW, CSR, SB full</text></g>
+<g class="blk" data-b="ctrl_flush"><rect x="896" y="950" width="250" height="52" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1021.0" y="973.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="bold">Flush / invalidate</text>
+<text x="1021.0" y="987.0" font-size="9.8" text-anchor="middle" fill="#444">EX mispredict: IF/ID + ID/EX + FIFO</text></g>
+<g class="blk" data-b="ctrl_redirect"><rect x="1156" y="950" width="230" height="52" rx="0" fill="#fff" stroke="#e07b00" stroke-width="1.3"/>
+<text x="1271.0" y="973.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="bold">Redirect / PC select</text>
+<text x="1271.0" y="987.0" font-size="9.8" text-anchor="middle" fill="#444">BTB/RAS, MISPRED, JAL/R, trap, MRET</text></g>
+<g class="blk" data-b="ctrl_reset"><rect x="1396" y="950" width="230" height="52" rx="0" fill="#fff" stroke="#d62828" stroke-width="1.3"/>
+<text x="1511.0" y="973.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="bold">Reset (unconditional)</text>
+<text x="1511.0" y="987.0" font-size="10.5" text-anchor="middle" fill="#444">highest priority, all stages</text></g>
+<text x="316" y="1022" font-size="10" text-anchor="start" fill="#444">status in: hazard_stall | imem_outstanding | dmem_busy/err | muldiv_busy/done | br_taken | trap_req | csr_hazard | store_pending</text>
+<text x="316" y="1038" font-size="10" text-anchor="start" fill="#e07b00" font-weight="bold">out per stage: if_id_en id_ex_en ex_mem_en mem_wb_en (hold / advance) | flush_ifid flush_idex (branch kept, older advance) | pc_sel | rst</text>
+<g class="wire" data-w="if_id_en id_ex_en ex_mem_en mem_wb_en"><path class="w" d="M316,985 L284,985 L284,700 L386,700" data-pts="316,985 284,985 284,700 386,700" fill="none" stroke="#e07b00" stroke-width="2.6" stroke-linejoin="round"/><path class="hit" d="M316,985 L284,985 L284,700 L386,700" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="id_ex_en ex_mem_en mem_wb_en"><path class="w" d="M386,700 L826,700" data-pts="386,700 826,700" fill="none" stroke="#e07b00" stroke-width="2.6" stroke-linejoin="round"/><path class="hit" d="M386,700 L826,700" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="ex_mem_en mem_wb_en"><path class="w" d="M826,700 L1376,700" data-pts="826,700 1376,700" fill="none" stroke="#e07b00" stroke-width="2.6" stroke-linejoin="round"/><path class="hit" d="M826,700 L1376,700" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="mem_wb_en"><path class="w" d="M1376,700 L1676,700" data-pts="1376,700 1676,700" fill="none" stroke="#e07b00" stroke-width="2.6" stroke-linejoin="round"/><path class="hit" d="M1376,700 L1676,700" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="mem_wb_en"><path class="w" d="M1676,700 L1696,700" data-pts="1676,700 1696,700" fill="none" stroke="#e07b00" stroke-width="2.6" stroke-linejoin="round"/><path class="hit" d="M1676,700 L1696,700" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="386" cy="700" r="2.6" fill="#e07b00"/>
+<g class="wire" data-w="if_id_en"><path class="w" d="M386,700 L386,630" data-pts="386,700 386,630" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M386,700 L386,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="390" y="696" font-size="9.5" text-anchor="start" fill="#e07b00">if_id_en</text>
+<circle cx="826" cy="700" r="2.6" fill="#e07b00"/>
+<g class="wire" data-w="id_ex_en"><path class="w" d="M826,700 L826,630" data-pts="826,700 826,630" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M826,700 L826,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="830" y="696" font-size="9.5" text-anchor="start" fill="#e07b00">id_ex_en</text>
+<circle cx="1376" cy="700" r="2.6" fill="#e07b00"/>
+<g class="wire" data-w="ex_mem_en"><path class="w" d="M1376,700 L1376,630" data-pts="1376,700 1376,630" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1376,700 L1376,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1380" y="696" font-size="9.5" text-anchor="start" fill="#e07b00">ex_mem_en</text>
+<circle cx="1676" cy="700" r="2.6" fill="#e07b00"/>
+<g class="wire" data-w="mem_wb_en"><path class="w" d="M1676,700 L1676,630" data-pts="1676,700 1676,630" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/><path class="hit" d="M1676,700 L1676,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="1680" y="696" font-size="9.5" text-anchor="start" fill="#e07b00">mem_wb_en</text>
+<g class="wire" data-w="flush_ifid flush_idex"><path class="w" d="M316,1000 L292,1000 L292,710 L396,710" data-pts="316,1000 292,1000 292,710 396,710" fill="none" stroke="#d62828" stroke-width="2.2" stroke-linejoin="round"/><path class="hit" d="M316,1000 L292,1000 L292,710 L396,710" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g><g class="wire" data-w="flush_idex"><path class="w" d="M396,710 L836,710" data-pts="396,710 836,710" fill="none" stroke="#d62828" stroke-width="2.2" stroke-linejoin="round"/><path class="hit" d="M396,710 L836,710" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="396" cy="710" r="2.6" fill="#d62828"/>
+<g class="wire" data-w="flush_ifid"><path class="w" d="M396,710 L396,630" data-pts="396,710 396,630" fill="none" stroke="#d62828" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M396,710 L396,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<circle cx="836" cy="710" r="2.6" fill="#d62828"/>
+<g class="wire" data-w="flush_idex"><path class="w" d="M836,710 L836,630" data-pts="836,710 836,630" fill="none" stroke="#d62828" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ar)"/><path class="hit" d="M836,710 L836,630" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="402" y="707" font-size="9.5" text-anchor="start" fill="#d62828">flush_ifid</text>
+<text x="842" y="707" font-size="9.5" text-anchor="start" fill="#d62828">flush_idex</text>
+<g class="wire" data-w="pc_sel redirect"><path class="w" d="M316,1018 L14,1018 L14,345 L124,345" data-pts="316,1018 14,1018 14,345 124,345" fill="none" stroke="#e07b00" stroke-width="1.6" stroke-linejoin="round"/><path class="hit" d="M316,1018 L14,1018 L14,345 L124,345" fill="none" stroke="#000" stroke-opacity="0" stroke-width="9" pointer-events="stroke"/></g>
+<text x="20" y="1013" font-size="9.5" text-anchor="start" fill="#e07b00">pc_sel</text>
+<rect x="30" y="850" width="245" height="140" rx="0" fill="#fff" stroke="#222" stroke-width="1.2"/>
+<text x="152" y="866" font-size="11" text-anchor="middle" fill="#222" font-weight="bold">MEMORY MAP (baseline)</text>
+<text x="38" y="884" font-size="10" text-anchor="start" fill="#222">I-MEM 0x0000_0000-0x0000_7FFF</text>
+<text x="38" y="899" font-size="10" text-anchor="start" fill="#555">  .text, vectors; reset PC 0x0</text>
+<text x="38" y="914" font-size="10" text-anchor="start" fill="#222">D-MEM 0x0000_8000-0x0000_FFFF</text>
+<text x="38" y="929" font-size="10" text-anchor="start" fill="#555">  .rodata .data .bss heap stack</text>
+<text x="38" y="944" font-size="10" text-anchor="start" fill="#222">Stack top 0x0001_0000 (grows down)</text>
+<text x="38" y="959" font-size="10" text-anchor="start" fill="#555">Loads read .rodata via D-MEM port</text>
+<text x="38" y="974" font-size="10" text-anchor="start" fill="#555">Misaligned ld/st: trap, no request</text>
+<rect x="1660" y="735" width="240" height="190" rx="0" fill="#fff" stroke="#222" stroke-width="1.3"/>
+<text x="1780" y="751" font-size="12" text-anchor="middle" fill="#222" font-weight="bold">LEGEND</text>
+<path d="M1672,770 L1722,770" fill="none" stroke="#1f5fbf" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#ab)"/>
+<text x="1732" y="774" font-size="10.5" text-anchor="start" fill="#222">64-bit datapath [63:0]</text>
+<path d="M1672,787 L1722,787" fill="none" stroke="#1f5fbf" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<text x="1732" y="791" font-size="10.5" text-anchor="start" fill="#222">narrow data ([31:0],[7:0])</text>
+<path d="M1672,804 L1722,804" fill="none" stroke="#e07b00" stroke-width="1.3" stroke-linejoin="round" marker-end="url(#ao)"/>
+<text x="1732" y="808" font-size="10.5" text-anchor="start" fill="#222">control / 1-bit signal</text>
+<path d="M1672,821 L1722,821" fill="none" stroke="#2a9d3f" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ag)"/>
+<text x="1732" y="825" font-size="10.5" text-anchor="start" fill="#222">forwarding path</text>
+<path d="M1672,838 L1722,838" fill="none" stroke="#d62828" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ar)"/>
+<text x="1732" y="842" font-size="10.5" text-anchor="start" fill="#222">exception / flush / trap</text>
+<text x="1672" y="868" font-size="10" text-anchor="start" fill="#222" font-weight="bold">Pipeline-register field groups:</text>
+<rect x="1672" y="872" width="8" height="9" fill="#888"/>
+<text x="1684" y="880" font-size="9.5" text-anchor="start" fill="#222">valid/ctrl</text>
+<rect x="1782" y="872" width="8" height="9" fill="#1f5fbf"/>
+<text x="1794" y="880" font-size="9.5" text-anchor="start" fill="#222">PC/PC+4</text>
+<rect x="1672" y="885" width="8" height="9" fill="#2a9d8f"/>
+<text x="1684" y="893" font-size="9.5" text-anchor="start" fill="#222">instr</text>
+<rect x="1782" y="885" width="8" height="9" fill="#2a9d3f"/>
+<text x="1794" y="893" font-size="9.5" text-anchor="start" fill="#222">rs1/rs2/rd</text>
+<rect x="1672" y="898" width="8" height="9" fill="#d62828"/>
+<text x="1684" y="906" font-size="9.5" text-anchor="start" fill="#222">exc info</text>
+<rect x="1782" y="898" width="8" height="9" fill="#7a54b0"/>
+<text x="1794" y="906" font-size="9.5" text-anchor="start" fill="#222">mem txn</text>
+<rect x="1672" y="911" width="8" height="9" fill="#e07b00"/>
+<text x="1684" y="919" font-size="9.5" text-anchor="start" fill="#222">CSR a/d/ctl</text>
+<rect x="1782" y="911" width="8" height="9" fill="#0b2e6b"/>
+<text x="1794" y="919" font-size="9.5" text-anchor="start" fill="#222">data</text>
+<text x="1672" y="938" font-size="9.5" text-anchor="start" fill="#555">Unwired rows: metadata carried bank to bank</text>
+</g>
+</svg>
+<aside id="drawer"><div id="dHead"><div><span id="dStage">STAGE</span><h2 id="dTitle">Block</h2></div><button id="dClose" title="Close">&times;</button></div>
+ <div id="dBody"><p id="dDesc"></p><button id="dFocus" class="btn">Zoom to block</button>
+ <h3>Incoming connections (<span id="dInN">0</span>)</h3><div id="dIn"></div><h3>Outgoing connections (<span id="dOutN">0</span>)</h3><div id="dOut"></div></div></aside>
+</main><div id="toast"></div>
+<script>window.RV64_DATA={"cats":{"data64":{"label":"64-bit data bus","color":"#1f5fbf","w":2.8},"narrow":{"label":"Narrow data (inst, index, strobe)","color":"#1f5fbf","w":1.6},"fwd":{"label":"Forwarding path","color":"#2a9d3f","w":2.2},"ctrl":{"label":"Control / 1-bit signal","color":"#e07b00","w":1.3},"exc":{"label":"Exception / flush / trap","color":"#d62828","w":1.5}},"blocks":[{"id":"nextpc_mux","name":"Next-PC MUX (6-Input)","stage":"IF","desc":"Six-input multiplexer selecting the next fetch PC: TRAP > EX Mispredict Recovery > EX JALR > EX JAL > IF BTB/RAS Prediction > PC+4. Predicted taken branches and calls/returns redirect in IF with 0-cycle penalty.","bbox":[96,190,56,140]},{"id":"pc_reg","name":"PC Register","stage":"IF","desc":"64-bit program counter. Loaded from the Next-PC MUX every clock edge when the front end advances. Drives the PC+4 adder, the I-MEM request address and the pc field of IF/ID.","bbox":[176,230,80,60]},{"id":"pc4_add","name":"PC+4 Adder","stage":"IF","desc":"Adds the constant 4 (all instructions are 32 bits, IALIGN=32) to the current PC to form the sequential next PC.","bbox":[176,360,64,44]},{"id":"imem_ctrl","name":"Decoupled Multi-Fetch Controller","stage":"IF","desc":"Issues up to 4 outstanding instruction fetches tagged with req_id[1:0] and epoch. Accepts out-of-order responses, discards stale epochs, reorders in-flight slots, and fills a 4-entry Prefetch FIFO independently of EX stalls.","bbox":[110,418,154,172]},{"id":"imem_trk","name":"4x Outstanding Request Tracker","stage":"IF","desc":"Tracks up to 4 concurrent in-flight I-MEM fetches using a 2-bit transaction ID (req_id[1:0]) and current fetch epoch, hiding multi-cycle I-MEM read latency.","bbox":[118,438,138,40]},{"id":"imem_rob","name":"OoO Response Reorder + Stale Discard","stage":"IF","desc":"Reorders out-of-order I-MEM responses by rsp_id[1:0] into program order while dropping any response whose epoch does not match the current core epoch.","bbox":[118,484,138,40]},{"id":"imem_hs","name":"Request / Response Handshake","stage":"IF","desc":"req_valid/req_ready and rsp_valid/rsp_ready control. Request payload stays stable until accepted; a response never arrives in the same cycle as acceptance. rsp_error becomes a fetch fault.","bbox":[118,530,138,40]},{"id":"imem","name":"I-MEM 32 KiB","stage":"IF","desc":"Instruction memory, 8192 x 32-bit words, read-only fetch interface. Address range 0x0000_0000 - 0x0000_7FFF (baseline map). Physical SRAM organisation is still to be selected.","bbox":[40,760,220,70]},{"id":"ifid","name":"IF/ID Pipeline Register","stage":"IF/ID","desc":"Valid-bit pipeline register between IF and ID. Carries valid, fetch epoch, pc, inst[31:0] and fetch-fault info. Controlled by independent enable and flush inputs.","bbox":[356,150,60,480]},{"id":"idex","name":"ID/EX Pipeline Register","stage":"ID/EX","desc":"Valid-bit pipeline register between ID and EX. Carries pc, inst, rs1_val, rs2_val, register indices, imm, CSR address/control, memory-op fields, control bundle and exception info.","bbox":[796,150,60,480]},{"id":"exmem","name":"EX/MEM Pipeline Register","stage":"EX/MEM","desc":"Valid-bit pipeline register between EX and MEM. Carries result (also the effective address), csr old/new values and CSR address/control, pc+4 link, store data, memory-op/txn state, control bundle and exception info.","bbox":[1336,150,60,480]},{"id":"memwb","name":"MEM/WB Pipeline Register","stage":"MEM/WB","desc":"Valid-bit pipeline register between MEM and WB. Carries alu result, csr old/new values, pc+4, load result, transaction done/error, rd/we and exception info. Invalid entries cannot commit.","bbox":[1646,150,60,480]},{"id":"decoder","name":"Instruction Decoder","stage":"ID","desc":"Decodes RV64I, M and Zicsr instructions from opcode, funct3 and funct7 and produces decode flags for control generation, immediate selection and illegal-instruction detection.","bbox":[446,245,150,70]},{"id":"ctrlgen","name":"Control Signal Generator","stage":"ID","desc":"Produces the control bundle: ALU/MUL-DIV op, operand selects, branch/jump type, memory op/size/sign, writeback select, register write enable, CSR op and address, MRET/ECALL/EBREAK flags.","bbox":[446,330,150,60]},{"id":"illegal","name":"Illegal-Instruction Detect","stage":"ID","desc":"Flags unsupported encodings (cause 2) and ECALL/EBREAK (causes 11 and 3) as exception info that travels down the pipeline with the instruction.","bbox":[446,402,150,40]},{"id":"immgen","name":"Immediate Generator","stage":"ID","desc":"Builds the sign-extended 64-bit immediate for I, S, B, U and J formats.","bbox":[446,458,150,52]},{"id":"regfile","name":"Register File","stage":"ID","desc":"32 x 64-bit integer registers, two read ports (rs1, rs2) and one write port (rd) written by WB. x0 is hardwired to zero: reads return 0 and writes are discarded.","bbox":[640,170,140,200]},{"id":"fwdA","name":"Forward MUX A","stage":"EX","desc":"Selects operand A source: 0 = ID/EX register value, 1 = EX/MEM result, 2 = WB result. Select fwdA_sel comes from the hazard unit; the younger producer (EX/MEM) has priority over MEM/WB.","bbox":[910,175,36,90]},{"id":"fwdB","name":"Forward MUX B","stage":"EX","desc":"Selects operand B source with the same encoding as MUX A. Its output also feeds store data, the branch comparator and MUL/DIV.","bbox":[910,285,36,95]},{"id":"opA","name":"Operand A MUX","stage":"EX","desc":"Chooses ALU operand A: forwarded rs1 or the PC (AUIPC).","bbox":[990,180,32,70]},{"id":"opB","name":"Operand B MUX","stage":"EX","desc":"Chooses ALU operand B: forwarded rs2 or the immediate.","bbox":[990,290,32,90]},{"id":"alu","name":"64-bit ALU","stage":"EX","desc":"Performs add, sub, set-less-than, logic and shift operations including 32-bit W forms. Also forms the effective address (rs1+imm) and the JALR target.","bbox":[1100,170,70,130]},{"id":"ea","name":"Effective-address Generator","stage":"EX","desc":"Computes rs1 + sign-extended immediate for loads and stores. The result is an address, not data, and becomes the memory request address in MEM.","bbox":[1100,310,70,30]},{"id":"cmp","name":"Branch Comparator","stage":"EX","desc":"Compares forwarded rs1 and rs2 for equal, signed less-than and unsigned less-than, from which BEQ/BNE/BLT/BGE/BLTU/BGEU are derived.","bbox":[990,370,70,70]},{"id":"brdec","name":"Branch Decision & Mispredict Check","stage":"EX","desc":"Resolves actual branch/jump outcome in EX and compares against {pred_taken, pred_target} from IF. Correct predictions incur 0 flush penalty; mispredictions flush IF/ID + ID/EX + Prefetch FIFO and train the BTB/RAS.","bbox":[1100,370,70,70]},{"id":"tgt_add","name":"Branch/Jump Target Adder","stage":"EX","desc":"Computes pc + imm for branches and JAL. The result goes back to the Next-PC MUX as BR_TGT and JAL_TGT.","bbox":[990,500,60,50]},{"id":"mul_pipe","name":"Pipelined 64x64 Multiplier","stage":"EX","desc":"2-to-3 cycle DSP-mapped pipelined multiplier for MUL, MULH, MULHSU, MULHU, and MULW\u2014reducing multiply stalls from 32+ cycles to 1-2 cycles.","bbox":[1100,450,125,90]},{"id":"csr_op","name":"CSR Operation Logic","stage":"EX","desc":"Executes CSRRW/RS/RC/RWI/RSI/RCI: reads the old CSR value in EX and computes the new value. The CSR write itself is not performed in EX; it commits at WB.","bbox":[1235,450,90,90]},{"id":"exres","name":"EX Result MUX (3-to-1)","stage":"EX","desc":"Selects between the 64-bit ALU result, the 2-3 cycle Pipelined Multiplier result, and the Radix-4 Early-Out Divider result.","bbox":[1255,185,34,90]},{"id":"link","name":"PC+4 Link Adder","stage":"EX","desc":"Computes pc + 4, the link value written to rd by JAL and JALR.","bbox":[1100,542,60,30]},{"id":"ex_ctrl","name":"EX Control Decode","stage":"EX","desc":"Decodes the control bundle for EX: ALU op, MUL/DIV start, CSR control. The bundle then continues to EX/MEM.","bbox":[1100,582,90,22]},{"id":"dmem_ctrl","name":"D-MEM Ctrl + Store Buffer","stage":"MEM","desc":"Manages load/store alignment, 1-entry post-retirement Store Buffer (draining writes asynchronously after WB commit), store-to-load forwarding, and load formatting.","bbox":[1470,196,160,434]},{"id":"dm_align","name":"Align / Size Check","stage":"MEM","desc":"Natural-alignment check on the address and size. A misaligned load/store raises cause 4 or 6 and no memory request is issued.","bbox":[1478,222,144,40]},{"id":"dm_issue","name":"Request Issue FSM","stage":"MEM","desc":"Raises req_valid with address, write flag, data and strobes and holds the payload stable until req_ready. A request is issued exactly once.","bbox":[1478,266,144,40]},{"id":"dm_store_buf","name":"1-Entry Post-Retirement Store Buffer","stage":"MEM","desc":"Allocates store {addr, wdata, strb} only after WB retirement (valid & ~exc) to preserve precise exceptions, then drains to D-MEM asynchronously without blocking younger instructions.","bbox":[1478,310,144,40]},{"id":"dm_strobe","name":"Strobe / Store Formatter","stage":"MEM","desc":"Generates req_strb[7:0] and places store data in the correct byte lanes for SB, SH, SW and SD.","bbox":[1478,354,144,40]},{"id":"dm_resp","name":"Response Handshake","stage":"MEM","desc":"rsp_valid/rsp_ready handling and rsp_error to access-fault (cause 5 load, 7 store) conversion. The transaction stays owned until the response is consumed.","bbox":[1478,398,144,40]},{"id":"dm_load","name":"Load Formatter","stage":"MEM","desc":"Aligns and extends response data for LB, LBU, LH, LHU, LW, LWU and LD.","bbox":[1478,444,144,52]},{"id":"dmem","name":"D-MEM 32 KiB","stage":"MEM","desc":"Data memory, 4096 x 64-bit words with 8 byte strobes. Address range 0x0000_8000 - 0x0000_FFFF (baseline). Holds .rodata, .data, .bss, heap and stack.","bbox":[1440,760,170,70]},{"id":"wbmux","name":"Writeback Result MUX","stage":"WB","desc":"Selects the value written back: PC+4 link, CSR old value, ALU result or load result. Select wb_sel travels in the control bundle.","bbox":[1735,205,40,380]},{"id":"regwrite","name":"Register Write Control","stage":"WB","desc":"Raises the register-file write enable only for a valid instruction without exception that writes a register with rd != x0.","bbox":[1810,400,82,70]},{"id":"retire","name":"Retirement","stage":"WB","desc":"A valid instruction that completes without exception retires here and increments minstret. Store retirement happens only after the store response succeeded.","bbox":[1810,500,82,90]},{"id":"csrcommit","name":"CSR Commit","stage":"WB","desc":"Commits the CSR write (address, new value, write-enable) to the CSR bank, but only for a retiring, non-faulting instruction.","bbox":[1810,290,82,90]},{"id":"haz","name":"Hazard / Forwarding Unit","stage":"Hazard","desc":"Detects RAW and load-use hazards, produces forwarding selects, applies operand-readiness checks, CSR interlock and store-pending lock, and requests stalls from the controller.","bbox":[300,735,430,160]},{"id":"haz_fwd","name":"Forwarding Unit","stage":"Hazard","desc":"Compares ID/EX source indices with EX/MEM and MEM/WB destinations (valid, write-enable, x0 mask, age priority) and drives fwdA_sel/fwdB_sel.","bbox":[310,756,200,38]},{"id":"haz_ready","name":"Operand-readiness Check","stage":"Hazard","desc":"Stalls only while a needed operand is unavailable; forwards whenever the value exists.","bbox":[520,756,200,38]},{"id":"haz_raw","name":"RAW Hazard Detect","stage":"Hazard","desc":"Register dependence detection between the instruction in EX and older instructions in EX/MEM and MEM/WB.","bbox":[310,800,200,38]},{"id":"haz_lu","name":"Load-use Stall","stage":"Hazard","desc":"A load result is not available until the D-MEM response arrives; the consumer waits and a bubble enters EX/MEM.","bbox":[520,800,200,38]},{"id":"haz_csr","name":"CSR Interlock","stage":"Hazard","desc":"A CSR read in EX must see the effect of an older CSR write or MRET that has not yet committed at WB, so it waits.","bbox":[310,844,200,38]},{"id":"haz_store","name":"Store-Buffer Full / MMIO Lock","stage":"Hazard","desc":"Replaces the blocking store lock: stores retire into the Store Buffer without stalling the pipeline unless the Store Buffer is already full or the address targets uncacheable MMIO.","bbox":[520,844,200,38]},{"id":"csrtrap","name":"CSR / Trap / Interrupt Subsystem","stage":"Trap","desc":"Holds the CSR bank and implements precise trap handling: exception arbitration, interrupt acceptance at instruction boundaries, mepc/mcause/mtval/mstatus updates, mtvec Direct redirect and MRET restoration.","bbox":[760,735,570,160]},{"id":"csrbank","name":"CSR Register Bank","stage":"Trap","desc":"mstatus, misa, mie, mtvec, mscratch, mepc, mcause, mtval, mip, mcycle, minstret and ID CSRs. Separate from the integer register file.","bbox":[770,758,230,128]},{"id":"pc_redirect","name":"PC Redirect","stage":"Trap","desc":"Produces the trap redirect target: mtvec.BASE (Direct mode) for traps or mepc for MRET.","bbox":[1010,758,150,36]},{"id":"irq","name":"Interrupt Accept","stage":"Trap","desc":"Accepts a pending enabled machine interrupt only at an instruction boundary. Priority MEI > MSI > MTI (msip_i, mtip_i, meip_i inputs).","bbox":[1166,758,150,36]},{"id":"exc_arb","name":"Exception Arbiter","stage":"Trap","desc":"Age-aware selection of the oldest exception among IF, ID, EX and MEM. An older exception is never overwritten by a younger event.","bbox":[1010,800,150,36]},{"id":"trap_entry","name":"Trap Entry","stage":"Trap","desc":"Records mepc, mcause and mtval for the taken trap.","bbox":[1166,800,150,36]},{"id":"mstatus","name":"mstatus Update","stage":"Trap","desc":"Trap entry: MPIE <- MIE, MIE <- 0, MPP <- M. MRET: MIE <- MPIE, MPIE <- 1.","bbox":[1010,842,150,36]},{"id":"mret","name":"MRET Restore","stage":"Trap","desc":"Restores MIE from MPIE and redirects the PC to mepc.","bbox":[1166,842,150,36]},{"id":"ctrl","name":"Central Pipeline Controller","stage":"Control","desc":"Centralised stall/flush/redirect decisions with distributed per-stage enables. Uses valid-bit pipeline registers, selective stage blocking and age-aware arbitration; reset has unconditional priority.","bbox":[300,925,1340,130]},{"id":"ctrl_arb","name":"Age-aware Arbitration","stage":"Control","desc":"Resolves simultaneous events by instruction age and transaction ownership: reset > older exception > redirect > interrupt.","bbox":[316,950,290,52]},{"id":"ctrl_stall","name":"Selective Stall / Hold","stage":"Control","desc":"Blocks only the stage that cannot proceed plus younger stages (memory wait, MUL/DIV busy, RAW, CSR, store pending); older work continues.","bbox":[616,950,270,52]},{"id":"ctrl_flush","name":"Flush / Invalidate","stage":"Control","desc":"On an EX redirect invalidates IF/ID and ID/EX only; the redirecting branch and older instructions are preserved.","bbox":[896,950,250,52]},{"id":"ctrl_redirect","name":"Redirect / PC Select","stage":"Control","desc":"Generates pc_sel for branch, JAL, JALR, trap and MRET redirects.","bbox":[1156,950,230,52]},{"id":"ctrl_reset","name":"Reset (unconditional)","stage":"Control","desc":"Highest priority; clears all pipeline valid bits.","bbox":[1396,950,230,52]},{"id":"const","name":"Constant 4","stage":"IF","desc":"Constant input."},{"id":"ext","name":"External input","stage":"Trap","desc":"Interrupt line from outside the core."},{"id":"btb_ras","name":"32-Entry BTB + 4-Entry RAS","stage":"IF","desc":"32-entry direct-mapped Branch Target Buffer (with 2-bit saturating counters) paired with a 4-entry Return Address Stack. Predicts taken branches, JALs, and JALR returns in IF with 0-cycle redirect latency.","bbox":[168,150,174,66]},{"id":"imem_fifo","name":"4-Entry Prefetch FIFO","stage":"IF","desc":"Decouples instruction fetch from downstream stalls: continues buffering in-order fetched instructions while EX is busy (e.g., during DIV or load-use stalls).","bbox":[112,522,150,42]},{"id":"div_r4","name":"Radix-4 Early-Out Divider","stage":"EX","desc":"Iterative 2-bits/cycle Radix-4 divider (34-cycle max) with leading-zero detection (CLZ) early-out to skip upper zero bits on smaller operands (8-18 cycles typical).","bbox":[1100,494,125,44]}],"wires":[{"id":"next_pc","name":"Next_PC","cat":"data64","width":"64-bit","note":"Selected next fetch address, loaded into the PC on the clock edge.","from":[{"b":"nextpc_mux","pin":"Out"}],"to":[{"b":"pc_reg","pin":"D"}],"ends":[{"role":"from","b":"nextpc_mux","pin":"Out","x":152,"y":260},{"role":"to","b":"pc_reg","pin":"D","x":176,"y":260}]},{"id":"pc","name":"PC","cat":"data64","width":"64-bit","note":"Current PC. Fans out to IF/ID (travels with the instruction), the PC+4 adder and the I-MEM controller as the fetch address.","from":[{"b":"pc_reg","pin":"Q"}],"to":[{"b":"ifid","pin":"pc"},{"b":"pc4_add","pin":"A"},{"b":"imem_ctrl","pin":"req_addr"}],"ends":[{"role":"from","b":"pc_reg","pin":"Q","x":256,"y":260},{"role":"to","b":"ifid","pin":"pc","x":356,"y":538},{"role":"to","b":"pc4_add","pin":"A","x":240,"y":382},{"role":"to","b":"imem_ctrl","pin":"req_addr","x":256,"y":450}]},{"id":"const4","name":"const 4","cat":"narrow","width":"constant","note":"Constant 4: every instruction is 32 bits (IALIGN=32).","from":[{"b":"const","pin":"4"}],"to":[{"b":"pc4_add","pin":"B"}],"ends":[{"role":"from","b":"const","pin":"4","x":208,"y":356},{"role":"to","b":"pc4_add","pin":"B","x":208,"y":361}]},{"id":"pc_plus4","name":"PC+4","cat":"data64","width":"64-bit","note":"Sequential next PC fed back to input 0 of the Next-PC MUX.","from":[{"b":"pc4_add","pin":"Sum"}],"to":[{"b":"nextpc_mux","pin":"in PC+4"}],"ends":[{"role":"from","b":"pc4_add","pin":"Sum","x":176,"y":382},{"role":"to","b":"nextpc_mux","pin":"in PC+4","x":96,"y":310}]},{"id":"pc_sel","name":"pc_sel","cat":"ctrl","width":"3-bit","note":"Selects PC+4, BR, JAL, JALR or TRAP as the next PC (Redirect / PC select logic).","from":[{"b":"ctrl","pin":"pc_sel"}],"to":[{"b":"nextpc_mux","pin":"sel"}],"ends":[{"role":"from","b":"ctrl","pin":"pc_sel","x":316,"y":1018},{"role":"to","b":"nextpc_mux","pin":"sel","x":124,"y":322}]},{"id":"redirect","name":"redirect (epoch++)","cat":"ctrl","width":"1-bit","note":"Signals a redirect so the I-MEM controller bumps its epoch and drops any stale in-flight fetch response.","from":[{"b":"ctrl","pin":"redirect"}],"to":[{"b":"imem_ctrl","pin":"redirect"}],"ends":[{"role":"from","b":"ctrl","pin":"redirect","x":316,"y":1018},{"role":"to","b":"imem_ctrl","pin":"redirect","x":124,"y":418}]},{"id":"inst","name":"inst[31:0]","cat":"narrow","width":"32-bit","note":"Non-stale instruction word written into IF/ID.","from":[{"b":"imem_ctrl","pin":"inst"}],"to":[{"b":"ifid","pin":"inst"}],"ends":[{"role":"from","b":"imem_ctrl","pin":"inst","x":256,"y":505},{"role":"to","b":"ifid","pin":"inst","x":356,"y":250}]},{"id":"ifetch_fault","name":"ifetch_fault","cat":"exc","width":"flag + cause","note":"Instruction access fault (cause 1) recorded in IF/ID with the faulting pc; it travels with the instruction.","from":[{"b":"imem_ctrl","pin":"fault"}],"to":[{"b":"ifid","pin":"ifault"}],"ends":[{"role":"from","b":"imem_ctrl","pin":"fault","x":256,"y":550},{"role":"to","b":"ifid","pin":"ifault","x":356,"y":320}]},{"id":"imem_req_addr","name":"req_addr[63:0]","cat":"data64","width":"64-bit","note":"Instruction byte address; payload stays stable until the request is accepted.","from":[{"b":"imem_ctrl","pin":"req_addr"}],"to":[{"b":"imem","pin":"addr"}],"ends":[{"role":"from","b":"imem_ctrl","pin":"req_addr","x":158,"y":590},{"role":"to","b":"imem","pin":"addr","x":158,"y":760}]},{"id":"imem_req_valid","name":"req_valid","cat":"ctrl","width":"1-bit","note":"Fetch request available.","from":[{"b":"imem_ctrl","pin":"req_valid"}],"to":[{"b":"imem","pin":"req_valid"}],"ends":[{"role":"from","b":"imem_ctrl","pin":"req_valid","x":176,"y":590},{"role":"to","b":"imem","pin":"req_valid","x":176,"y":760}]},{"id":"imem_req_ready","name":"req_ready","cat":"ctrl","width":"1-bit","note":"Request accepted when req_valid && req_ready.","from":[{"b":"imem","pin":"req_ready"}],"to":[{"b":"imem_ctrl","pin":"req_ready"}],"ends":[{"role":"from","b":"imem","pin":"req_ready","x":194,"y":760},{"role":"to","b":"imem_ctrl","pin":"req_ready","x":194,"y":590}]},{"id":"imem_rsp_valid","name":"rsp_valid","cat":"ctrl","width":"1-bit","note":"Response available; never in the same cycle as request acceptance.","from":[{"b":"imem","pin":"rsp_valid"}],"to":[{"b":"imem_ctrl","pin":"rsp_valid"}],"ends":[{"role":"from","b":"imem","pin":"rsp_valid","x":212,"y":760},{"role":"to","b":"imem_ctrl","pin":"rsp_valid","x":212,"y":590}]},{"id":"imem_rsp_data","name":"rsp_rdata[31:0]","cat":"narrow","width":"32-bit","note":"Instruction word returned by I-MEM.","from":[{"b":"imem","pin":"rdata"}],"to":[{"b":"imem_ctrl","pin":"rsp_rdata"}],"ends":[{"role":"from","b":"imem","pin":"rdata","x":230,"y":760},{"role":"to","b":"imem_ctrl","pin":"rsp_rdata","x":230,"y":590}]},{"id":"imem_rsp_err","name":"rsp_error","cat":"exc","width":"1-bit","note":"Fetch access failure, becomes an instruction access fault.","from":[{"b":"imem","pin":"rsp_error"}],"to":[{"b":"imem_ctrl","pin":"rsp_error"}],"ends":[{"role":"from","b":"imem","pin":"rsp_error","x":248,"y":760},{"role":"to","b":"imem_ctrl","pin":"rsp_error","x":248,"y":590}]},{"id":"br_tgt","name":"BR_TGT","cat":"data64","width":"64-bit","note":"Taken-branch target (pc + imm) returned to the Next-PC MUX.","from":[{"b":"tgt_add","pin":"Sum"}],"to":[{"b":"nextpc_mux","pin":"in BR"}],"ends":[{"role":"from","b":"tgt_add","pin":"Sum","x":1050,"y":525},{"role":"to","b":"nextpc_mux","pin":"in BR","x":96,"y":285}]},{"id":"jal_tgt","name":"JAL_TGT","cat":"data64","width":"64-bit","note":"JAL target (same adder as the branch target) returned to the Next-PC MUX.","from":[{"b":"tgt_add","pin":"Sum"}],"to":[{"b":"nextpc_mux","pin":"in JAL"}],"ends":[{"role":"from","b":"tgt_add","pin":"Sum","x":1050,"y":525},{"role":"to","b":"nextpc_mux","pin":"in JAL","x":96,"y":260}]},{"id":"jalr_tgt","name":"JALR_TGT","cat":"data64","width":"64-bit","note":"rs1 + imm with bit 0 cleared. Target alignment (IALIGN=32) is checked in EX before the redirect is used.","from":[{"b":"alu","pin":"Result"}],"to":[{"b":"nextpc_mux","pin":"in JALR"}],"ends":[{"role":"from","b":"alu","pin":"Result","x":1170,"y":235},{"role":"to","b":"nextpc_mux","pin":"in JALR","x":96,"y":235}]},{"id":"trap_vec","name":"trap_vec","cat":"exc","width":"64-bit","note":"Trap redirect target: mtvec.BASE (Direct mode) or mepc on MRET. This is the trap path, separate from branch redirects.","from":[{"b":"pc_redirect","pin":"trap_vec"}],"to":[{"b":"nextpc_mux","pin":"in TRAP"}],"ends":[{"role":"from","b":"pc_redirect","pin":"trap_vec","x":1085,"y":758},{"role":"to","b":"nextpc_mux","pin":"in TRAP","x":96,"y":210}]},{"id":"rs1_idx","name":"rs1[4:0]","cat":"narrow","width":"5-bit","note":"rs1 index taken from inst[19:15] for register-file read port 1.","from":[{"b":"ifid","pin":"inst[19:15]"}],"to":[{"b":"regfile","pin":"ra1"}],"ends":[{"role":"from","b":"ifid","pin":"inst[19:15]","x":416,"y":250},{"role":"to","b":"regfile","pin":"ra1","x":640,"y":195}]},{"id":"rs2_idx","name":"rs2[4:0]","cat":"narrow","width":"5-bit","note":"rs2 index taken from inst[24:20] for register-file read port 2.","from":[{"b":"ifid","pin":"inst[24:20]"}],"to":[{"b":"regfile","pin":"ra2"}],"ends":[{"role":"from","b":"ifid","pin":"inst[24:20]","x":416,"y":250},{"role":"to","b":"regfile","pin":"ra2","x":640,"y":220}]},{"id":"inst_dec","name":"inst[31:0] to Decoder","cat":"narrow","width":"32-bit","note":"Instruction word into the decoder.","from":[{"b":"ifid","pin":"inst"}],"to":[{"b":"decoder","pin":"inst"}],"ends":[{"role":"from","b":"ifid","pin":"inst","x":416,"y":250},{"role":"to","b":"decoder","pin":"inst","x":446,"y":280}]},{"id":"inst_imm","name":"inst[31:0] to ImmGen","cat":"narrow","width":"32-bit","note":"Instruction word into the immediate generator.","from":[{"b":"ifid","pin":"inst"}],"to":[{"b":"immgen","pin":"inst"}],"ends":[{"role":"from","b":"ifid","pin":"inst","x":416,"y":250},{"role":"to","b":"immgen","pin":"inst","x":446,"y":484}]},{"id":"decode_flags","name":"decode flags","cat":"ctrl","width":"bundle","note":"Decoded instruction class and fields.","from":[{"b":"decoder","pin":"flags"}],"to":[{"b":"ctrlgen","pin":"in"}],"ends":[{"role":"from","b":"decoder","pin":"flags","x":521,"y":315},{"role":"to","b":"ctrlgen","pin":"in","x":521,"y":330}]},{"id":"op_fields","name":"op fields","cat":"ctrl","width":"bundle","note":"Opcode/funct information used to detect unsupported encodings.","from":[{"b":"ctrlgen","pin":"fields"}],"to":[{"b":"illegal","pin":"in"}],"ends":[{"role":"from","b":"ctrlgen","pin":"fields","x":521,"y":390},{"role":"to","b":"illegal","pin":"in","x":521,"y":402}]},{"id":"id_ctrl","name":"control bundle","cat":"ctrl","width":"bundle","note":"Control bundle written into ID/EX; it travels with the instruction down the pipeline (control lane).","from":[{"b":"ctrlgen","pin":"ctrl"}],"to":[{"b":"idex","pin":"ctrl"}],"ends":[{"role":"from","b":"ctrlgen","pin":"ctrl","x":596,"y":360},{"role":"to","b":"idex","pin":"ctrl","x":796,"y":593}]},{"id":"id_exc","name":"illegal-instr exc","cat":"exc","width":"flag + cause","note":"Illegal-instruction / ECALL / EBREAK exception info written into ID/EX (exception lane).","from":[{"b":"illegal","pin":"exc"}],"to":[{"b":"idex","pin":"exc"}],"ends":[{"role":"from","b":"illegal","pin":"exc","x":596,"y":422},{"role":"to","b":"idex","pin":"exc","x":796,"y":575}]},{"id":"imm","name":"imm[63:0]","cat":"data64","width":"64-bit","note":"Sign-extended immediate into ID/EX.","from":[{"b":"immgen","pin":"imm"}],"to":[{"b":"idex","pin":"imm"}],"ends":[{"role":"from","b":"immgen","pin":"imm","x":596,"y":484},{"role":"to","b":"idex","pin":"imm","x":796,"y":484}]},{"id":"rs1_val","name":"rs1_val[63:0]","cat":"data64","width":"64-bit","note":"Register read port 1 data into ID/EX.","from":[{"b":"regfile","pin":"rdata1"}],"to":[{"b":"idex","pin":"rs1_val"}],"ends":[{"role":"from","b":"regfile","pin":"rdata1","x":780,"y":210},{"role":"to","b":"idex","pin":"rs1_val","x":796,"y":210}]},{"id":"rs2_val","name":"rs2_val[63:0]","cat":"data64","width":"64-bit","note":"Register read port 2 data into ID/EX.","from":[{"b":"regfile","pin":"rdata2"}],"to":[{"b":"idex","pin":"rs2_val"}],"ends":[{"role":"from","b":"regfile","pin":"rdata2","x":780,"y":300},{"role":"to","b":"idex","pin":"rs2_val","x":796,"y":300}]},{"id":"wb_rd","name":"wb_rd[4:0]","cat":"narrow","width":"5-bit","note":"Destination register index for the writeback.","from":[{"b":"regwrite","pin":"rd"}],"to":[{"b":"regfile","pin":"wa"}],"ends":[{"role":"from","b":"regwrite","pin":"rd","x":1892,"y":435},{"role":"to","b":"regfile","pin":"wa","x":640,"y":315}]},{"id":"wb_we","name":"wb_we","cat":"ctrl","width":"1-bit","note":"Register write enable (valid, no exception, rd != x0).","from":[{"b":"regwrite","pin":"we"}],"to":[{"b":"regfile","pin":"we"}],"ends":[{"role":"from","b":"regwrite","pin":"we","x":1892,"y":435},{"role":"to","b":"regfile","pin":"we","x":640,"y":355}]},{"id":"wb_data","name":"wb_data[63:0]","cat":"data64","width":"64-bit","note":"Final writeback value into the register-file write port.","from":[{"b":"wbmux","pin":"Out"}],"to":[{"b":"regfile","pin":"wdata"}],"ends":[{"role":"from","b":"wbmux","pin":"Out","x":1775,"y":395},{"role":"to","b":"regfile","pin":"wdata","x":640,"y":335}]},{"id":"pc_lane","name":"pc lane","cat":"data64","width":"64-bit","note":"PC travels with the instruction from IF/ID to ID/EX (used for AUIPC, branch/jump targets, link and mepc).","from":[{"b":"ifid","pin":"pc"}],"to":[{"b":"idex","pin":"pc"}],"ends":[{"role":"from","b":"ifid","pin":"pc","x":416,"y":538},{"role":"to","b":"idex","pin":"pc","x":796,"y":538}]},{"id":"rs1_to_fwdA","name":"rs1_val","cat":"data64","width":"64-bit","note":"Register value of rs1 (forward-mux input 0).","from":[{"b":"idex","pin":"rs1_val"}],"to":[{"b":"fwdA","pin":"in 0"}],"ends":[{"role":"from","b":"idex","pin":"rs1_val","x":856,"y":210},{"role":"to","b":"fwdA","pin":"in 0","x":910,"y":210}]},{"id":"rs2_to_fwdB","name":"rs2_val","cat":"data64","width":"64-bit","note":"Register value of rs2 (forward-mux input 0).","from":[{"b":"idex","pin":"rs2_val"}],"to":[{"b":"fwdB","pin":"in 0"}],"ends":[{"role":"from","b":"idex","pin":"rs2_val","x":856,"y":300},{"role":"to","b":"fwdB","pin":"in 0","x":910,"y":300}]},{"id":"fwd_exmem","name":"Fwd_EX/MEM","cat":"fwd","width":"64-bit","note":"Forwards the EX/MEM result (ALU/MD result) to EX. Never valid for a load: the load data does not exist yet.","from":[{"b":"exmem","pin":"res"}],"to":[{"b":"fwdA","pin":"in 1"},{"b":"fwdB","pin":"in 1"}],"ends":[{"role":"from","b":"exmem","pin":"res","x":1400,"y":230},{"role":"to","b":"fwdA","pin":"in 1","x":910,"y":235},{"role":"to","b":"fwdB","pin":"in 1","x":910,"y":325}]},{"id":"fwd_wb","name":"Fwd_WB","cat":"fwd","width":"64-bit","note":"Forwards the writeback result (including load data and CSR old value) to EX.","from":[{"b":"wbmux","pin":"Out"}],"to":[{"b":"fwdA","pin":"in 2"},{"b":"fwdB","pin":"in 2"}],"ends":[{"role":"from","b":"wbmux","pin":"Out","x":1796,"y":395},{"role":"to","b":"fwdA","pin":"in 2","x":910,"y":258},{"role":"to","b":"fwdB","pin":"in 2","x":910,"y":350}]},{"id":"fwdA_sel","name":"fwdA_sel[1:0]","cat":"ctrl","width":"2-bit","note":"Operand A forwarding select: 0 register, 1 EX/MEM, 2 MEM/WB.","from":[{"b":"haz_fwd","pin":"fwdA_sel"}],"to":[{"b":"fwdA","pin":"sel"}],"ends":[{"role":"from","b":"haz_fwd","pin":"fwdA_sel","x":900,"y":720},{"role":"to","b":"fwdA","pin":"sel","x":928,"y":175}]},{"id":"fwdB_sel","name":"fwdB_sel[1:0]","cat":"ctrl","width":"2-bit","note":"Operand B forwarding select.","from":[{"b":"haz_fwd","pin":"fwdB_sel"}],"to":[{"b":"fwdB","pin":"sel"}],"ends":[{"role":"from","b":"haz_fwd","pin":"fwdB_sel","x":928,"y":720},{"role":"to","b":"fwdB","pin":"sel","x":928,"y":380}]},{"id":"rs1_fwd","name":"rs1_fwd (operand A)","cat":"data64","width":"64-bit","note":"Forwarded rs1 value distributed to the operand MUX, branch comparator and MUL/DIV.","from":[{"b":"fwdA","pin":"Out"}],"to":[{"b":"opA","pin":"in RS1"},{"b":"cmp","pin":"A"},{"b":"md","pin":"A"}],"ends":[{"role":"from","b":"fwdA","pin":"Out","x":946,"y":230},{"role":"to","b":"opA","pin":"in RS1","x":990,"y":205},{"role":"to","b":"cmp","pin":"A","x":990,"y":388},{"role":"to","b":"md","pin":"A","x":1100,"y":455}]},{"id":"rs2_fwd","name":"rs2_fwd (operand B)","cat":"data64","width":"64-bit","note":"Forwarded rs2 value to the operand MUX, comparator, MUL/DIV and, for stores, directly to EX/MEM store data.","from":[{"b":"fwdB","pin":"Out"}],"to":[{"b":"opB","pin":"in RS2"},{"b":"cmp","pin":"B"},{"b":"md","pin":"B"},{"b":"exmem","pin":"st_data"}],"ends":[{"role":"from","b":"fwdB","pin":"Out","x":946,"y":333},{"role":"to","b":"opB","pin":"in RS2","x":990,"y":305},{"role":"to","b":"cmp","pin":"B","x":990,"y":418},{"role":"to","b":"md","pin":"B","x":1100,"y":490},{"role":"to","b":"exmem","pin":"st_data","x":1336,"y":611}]},{"id":"pc_ex","name":"pc (EX)","cat":"data64","width":"64-bit","note":"PC of the instruction in EX: AUIPC operand, target-adder input and link-adder input.","from":[{"b":"idex","pin":"pc"}],"to":[{"b":"opA","pin":"in PC"},{"b":"tgt_add","pin":"A"},{"b":"link","pin":"in"}],"ends":[{"role":"from","b":"idex","pin":"pc","x":856,"y":538},{"role":"to","b":"opA","pin":"in PC","x":990,"y":235},{"role":"to","b":"tgt_add","pin":"A","x":990,"y":538},{"role":"to","b":"link","pin":"in","x":1100,"y":557}]},{"id":"imm_ex","name":"imm[63:0] (EX)","cat":"data64","width":"64-bit","note":"Immediate for the operand B MUX and the branch/jump target adder.","from":[{"b":"idex","pin":"imm"}],"to":[{"b":"opB","pin":"in IMM"},{"b":"tgt_add","pin":"B"}],"ends":[{"role":"from","b":"idex","pin":"imm","x":856,"y":484},{"role":"to","b":"opB","pin":"in IMM","x":990,"y":350},{"role":"to","b":"tgt_add","pin":"B","x":990,"y":512}]},{"id":"opA_out","name":"OpA","cat":"data64","width":"64-bit","note":"ALU operand A.","from":[{"b":"opA","pin":"Out"}],"to":[{"b":"alu","pin":"A"}],"ends":[{"role":"from","b":"opA","pin":"Out","x":1022,"y":215},{"role":"to","b":"alu","pin":"A","x":1100,"y":200}]},{"id":"opB_out","name":"OpB","cat":"data64","width":"64-bit","note":"ALU operand B.","from":[{"b":"opB","pin":"Out"}],"to":[{"b":"alu","pin":"B"}],"ends":[{"role":"from","b":"opB","pin":"Out","x":1022,"y":335},{"role":"to","b":"alu","pin":"B","x":1100,"y":275}]},{"id":"alu_op","name":"alu_op","cat":"ctrl","width":"bundle","note":"ALU operation from the EX control decode (stub; the source label sits beside the wire).","from":[{"b":"ex_ctrl","pin":"alu_op"}],"to":[{"b":"alu","pin":"op"}],"ends":[{"role":"from","b":"ex_ctrl","pin":"alu_op","x":1135,"y":152},{"role":"to","b":"alu","pin":"op","x":1135,"y":182}]},{"id":"alu_res","name":"alu_res[63:0]","cat":"data64","width":"64-bit","note":"ALU result; also used as the effective address.","from":[{"b":"alu","pin":"Result"}],"to":[{"b":"exres","pin":"in ALU"},{"b":"ea","pin":"in"}],"ends":[{"role":"from","b":"alu","pin":"Result","x":1170,"y":235},{"role":"to","b":"exres","pin":"in ALU","x":1255,"y":205},{"role":"to","b":"ea","pin":"in","x":1135,"y":310}]},{"id":"ex_res","name":"res[63:0]","cat":"data64","width":"64-bit","note":"EX result (ALU or MUL/DIV) written into EX/MEM; also the memory address for loads/stores.","from":[{"b":"exres","pin":"Out"}],"to":[{"b":"exmem","pin":"res"}],"ends":[{"role":"from","b":"exres","pin":"Out","x":1289,"y":230},{"role":"to","b":"exmem","pin":"res","x":1336,"y":230}]},{"id":"cmp_flags","name":"cmp flags","cat":"ctrl","width":"eq/lt/ltu","note":"Equal / less-than / unsigned less-than comparison results.","from":[{"b":"cmp","pin":"flags"}],"to":[{"b":"brdec","pin":"in"}],"ends":[{"role":"from","b":"cmp","pin":"flags","x":1060,"y":405},{"role":"to","b":"brdec","pin":"in","x":1100,"y":405}]},{"id":"br_taken","name":"br_taken","cat":"ctrl","width":"1-bit","note":"Redirect request to the controller (stub: the wire continues to the controller block).","from":[{"b":"brdec","pin":"br_taken"}],"to":[{"b":"ctrl","pin":"br_taken"}],"ends":[{"role":"from","b":"brdec","pin":"br_taken","x":1170,"y":395},{"role":"to","b":"ctrl","pin":"br_taken","x":1186,"y":395}]},{"id":"exc_cause0","name":"exc cause 0","cat":"exc","width":"flag","note":"Instruction-address-misaligned exception (cause 0) for a misaligned branch/jump target; merges into the exception lane.","from":[{"b":"brdec","pin":"exc"}],"to":[{"b":"exmem","pin":"exc"}],"ends":[{"role":"from","b":"brdec","pin":"exc","x":1170,"y":425},{"role":"to","b":"exmem","pin":"exc","x":1186,"y":425}]},{"id":"csr_rd","name":"csr_rd[63:0]","cat":"data64","width":"64-bit","note":"Old CSR value (becomes rd).","from":[{"b":"csr_op","pin":"csr_rd"}],"to":[{"b":"exmem","pin":"csr_rd"}],"ends":[{"role":"from","b":"csr_op","pin":"csr_rd","x":1305,"y":450},{"role":"to","b":"exmem","pin":"csr_rd","x":1336,"y":330}]},{"id":"csr_new","name":"csr_new[63:0]","cat":"data64","width":"64-bit","note":"New CSR value, committed at WB only.","from":[{"b":"csr_op","pin":"csr_new"}],"to":[{"b":"exmem","pin":"csr_new"}],"ends":[{"role":"from","b":"csr_op","pin":"csr_new","x":1290,"y":450},{"role":"to","b":"exmem","pin":"csr_new","x":1336,"y":350}]},{"id":"csr_raddr","name":"csr_raddr[11:0]","cat":"narrow","width":"12-bit","note":"CSR read address (the CSR read happens in EX).","from":[{"b":"csr_op","pin":"raddr"}],"to":[{"b":"csrbank","pin":"read addr"}],"ends":[{"role":"from","b":"csr_op","pin":"raddr","x":1245,"y":540},{"role":"to","b":"csrbank","pin":"read addr","x":1245,"y":735}]},{"id":"csr_rdata","name":"csr_rdata[63:0]","cat":"data64","width":"64-bit","note":"Old CSR value read from the CSR bank.","from":[{"b":"csrbank","pin":"rdata"}],"to":[{"b":"csr_op","pin":"rdata"}],"ends":[{"role":"from","b":"csrbank","pin":"rdata","x":1268,"y":735},{"role":"to","b":"csr_op","pin":"rdata","x":1268,"y":540}]},{"id":"link_out","name":"pc+4 (link)","cat":"data64","width":"64-bit","note":"Link value for JAL/JALR carried to EX/MEM.","from":[{"b":"link","pin":"Out"}],"to":[{"b":"exmem","pin":"pc+4"}],"ends":[{"role":"from","b":"link","pin":"Out","x":1160,"y":557},{"role":"to","b":"exmem","pin":"pc+4","x":1336,"y":557}]},{"id":"exc_ex","name":"exc lane","cat":"exc","width":"flag + cause","note":"Exception info travels with the instruction through EX (exception lane).","from":[{"b":"idex","pin":"exc"}],"to":[{"b":"exmem","pin":"exc"}],"ends":[{"role":"from","b":"idex","pin":"exc","x":856,"y":575},{"role":"to","b":"exmem","pin":"exc","x":1336,"y":575}]},{"id":"ctrl_ex_in","name":"control bundle (to EX)","cat":"ctrl","width":"bundle","note":"Control bundle entering EX control decode.","from":[{"b":"idex","pin":"ctrl"}],"to":[{"b":"ex_ctrl","pin":"in"}],"ends":[{"role":"from","b":"idex","pin":"ctrl","x":856,"y":593},{"role":"to","b":"ex_ctrl","pin":"in","x":1100,"y":593}]},{"id":"ctrl_exmem","name":"control bundle (EX/MEM)","cat":"ctrl","width":"bundle","note":"Control bundle continuing to EX/MEM.","from":[{"b":"ex_ctrl","pin":"out"}],"to":[{"b":"exmem","pin":"ctrl"}],"ends":[{"role":"from","b":"ex_ctrl","pin":"out","x":1190,"y":593},{"role":"to","b":"exmem","pin":"ctrl","x":1336,"y":593}]},{"id":"csr_ctl","name":"csr_ctl","cat":"ctrl","width":"bundle","note":"CSR operation and control for the CSR logic.","from":[{"b":"ex_ctrl","pin":"csr_ctl"}],"to":[{"b":"csr_op","pin":"ctl"}],"ends":[{"role":"from","b":"ex_ctrl","pin":"csr_ctl","x":1190,"y":593},{"role":"to","b":"csr_op","pin":"ctl","x":1235,"y":520}]},{"id":"mem_addr","name":"addr[63:0]","cat":"data64","width":"64-bit","note":"Effective address into the D-MEM controller (alignment check, then request).","from":[{"b":"exmem","pin":"res"}],"to":[{"b":"dmem_ctrl","pin":"addr"}],"ends":[{"role":"from","b":"exmem","pin":"res","x":1396,"y":230},{"role":"to","b":"dmem_ctrl","pin":"addr","x":1470,"y":230}]},{"id":"alu_pass","name":"alu_res (pass-through)","cat":"data64","width":"64-bit","note":"ALU/MD result passes around the D-MEM controller to MEM/WB.","from":[{"b":"exmem","pin":"res"}],"to":[{"b":"memwb","pin":"alu_res"}],"ends":[{"role":"from","b":"exmem","pin":"res","x":1396,"y":230},{"role":"to","b":"memwb","pin":"alu_res","x":1646,"y":230}]},{"id":"csr_rd_pass","name":"csr_rd (pass-through)","cat":"data64","width":"64-bit","note":"CSR old value passes through MEM to MEM/WB.","from":[{"b":"exmem","pin":"csr_rd"}],"to":[{"b":"memwb","pin":"csr_rd"}],"ends":[{"role":"from","b":"exmem","pin":"csr_rd","x":1396,"y":330},{"role":"to","b":"memwb","pin":"csr_rd","x":1646,"y":330}]},{"id":"csr_new_pass","name":"csr_new (pass-through)","cat":"data64","width":"64-bit","note":"New CSR value passes through MEM to MEM/WB for the WB commit.","from":[{"b":"exmem","pin":"csr_new"}],"to":[{"b":"memwb","pin":"csr_new"}],"ends":[{"role":"from","b":"exmem","pin":"csr_new","x":1396,"y":350},{"role":"to","b":"memwb","pin":"csr_new","x":1646,"y":350}]},{"id":"link_pass","name":"pc+4 (pass-through)","cat":"data64","width":"64-bit","note":"Link value passes through MEM to MEM/WB.","from":[{"b":"exmem","pin":"pc+4"}],"to":[{"b":"memwb","pin":"pc+4"}],"ends":[{"role":"from","b":"exmem","pin":"pc+4","x":1396,"y":557},{"role":"to","b":"memwb","pin":"pc+4","x":1646,"y":557}]},{"id":"exc_exmem","name":"exc","cat":"exc","width":"flag + cause","note":"Exception info into MEM; an instruction carrying an exception issues no memory request.","from":[{"b":"exmem","pin":"exc"}],"to":[{"b":"dmem_ctrl","pin":"exc"}],"ends":[{"role":"from","b":"exmem","pin":"exc","x":1396,"y":575},{"role":"to","b":"dmem_ctrl","pin":"exc","x":1470,"y":575}]},{"id":"ctrl_dmem","name":"control","cat":"ctrl","width":"bundle","note":"Memory operation, size and sign for the D-MEM controller.","from":[{"b":"exmem","pin":"ctrl"}],"to":[{"b":"dmem_ctrl","pin":"ctrl"}],"ends":[{"role":"from","b":"exmem","pin":"ctrl","x":1396,"y":593},{"role":"to","b":"dmem_ctrl","pin":"ctrl","x":1470,"y":593}]},{"id":"st_data_mem","name":"st_data[63:0]","cat":"data64","width":"64-bit","note":"Store data into the D-MEM controller.","from":[{"b":"exmem","pin":"st_data"}],"to":[{"b":"dmem_ctrl","pin":"st_data"}],"ends":[{"role":"from","b":"exmem","pin":"st_data","x":1396,"y":611},{"role":"to","b":"dmem_ctrl","pin":"st_data","x":1470,"y":611}]},{"id":"load_res","name":"load_res[63:0]","cat":"data64","width":"64-bit","note":"Formatted load result into MEM/WB.","from":[{"b":"dm_load","pin":"Out"}],"to":[{"b":"memwb","pin":"load_res"}],"ends":[{"role":"from","b":"dm_load","pin":"Out","x":1630,"y":470},{"role":"to","b":"memwb","pin":"load_res","x":1646,"y":470}]},{"id":"exc_memwb","name":"exc","cat":"exc","width":"flag + cause","note":"Misalignment or access-fault exception (causes 4/5/6/7) carried to MEM/WB.","from":[{"b":"dmem_ctrl","pin":"exc"}],"to":[{"b":"memwb","pin":"exc"}],"ends":[{"role":"from","b":"dmem_ctrl","pin":"exc","x":1630,"y":575},{"role":"to","b":"memwb","pin":"exc","x":1646,"y":575}]},{"id":"ctrl_memwb","name":"control","cat":"ctrl","width":"bundle","note":"Control bundle and transaction-done info into MEM/WB.","from":[{"b":"dmem_ctrl","pin":"ctrl"}],"to":[{"b":"memwb","pin":"ctrl"}],"ends":[{"role":"from","b":"dmem_ctrl","pin":"ctrl","x":1630,"y":593},{"role":"to","b":"memwb","pin":"ctrl","x":1646,"y":593}]},{"id":"dmem_req_addr","name":"req_addr[63:0]","cat":"data64","width":"64-bit","note":"Data byte address.","from":[{"b":"dmem_ctrl","pin":"req_addr"}],"to":[{"b":"dmem","pin":"addr"}],"ends":[{"role":"from","b":"dmem_ctrl","pin":"req_addr","x":1484,"y":630},{"role":"to","b":"dmem","pin":"addr","x":1484,"y":760}]},{"id":"dmem_req_wdata","name":"req_wdata[63:0]","cat":"data64","width":"64-bit","note":"Store write data in byte lanes.","from":[{"b":"dmem_ctrl","pin":"req_wdata"}],"to":[{"b":"dmem","pin":"wdata"}],"ends":[{"role":"from","b":"dmem_ctrl","pin":"req_wdata","x":1496,"y":630},{"role":"to","b":"dmem","pin":"wdata","x":1496,"y":760}]},{"id":"dmem_req_strb","name":"req_strb[7:0]","cat":"narrow","width":"8-bit","note":"Byte write enables for SB/SH/SW/SD.","from":[{"b":"dmem_ctrl","pin":"req_strb"}],"to":[{"b":"dmem","pin":"strb"}],"ends":[{"role":"from","b":"dmem_ctrl","pin":"req_strb","x":1508,"y":630},{"role":"to","b":"dmem","pin":"strb","x":1508,"y":760}]},{"id":"dmem_req_ctl","name":"req_valid / req_write","cat":"ctrl","width":"2 x 1-bit","note":"Request valid and read/write qualifier.","from":[{"b":"dmem_ctrl","pin":"req_valid/write"}],"to":[{"b":"dmem","pin":"req"}],"ends":[{"role":"from","b":"dmem_ctrl","pin":"req_valid/write","x":1520,"y":630},{"role":"to","b":"dmem","pin":"req","x":1520,"y":760}]},{"id":"dmem_rsp_rdata","name":"rsp_rdata[63:0]","cat":"data64","width":"64-bit","note":"Load data returned by D-MEM.","from":[{"b":"dmem","pin":"rdata"}],"to":[{"b":"dmem_ctrl","pin":"rsp_rdata"}],"ends":[{"role":"from","b":"dmem","pin":"rdata","x":1560,"y":760},{"role":"to","b":"dmem_ctrl","pin":"rsp_rdata","x":1560,"y":630}]},{"id":"dmem_rsp_valid","name":"rsp_valid","cat":"ctrl","width":"1-bit","note":"Response available (variable latency).","from":[{"b":"dmem","pin":"rsp_valid"}],"to":[{"b":"dmem_ctrl","pin":"rsp_valid"}],"ends":[{"role":"from","b":"dmem","pin":"rsp_valid","x":1572,"y":760},{"role":"to","b":"dmem_ctrl","pin":"rsp_valid","x":1572,"y":630}]},{"id":"dmem_rsp_err","name":"rsp_error","cat":"exc","width":"1-bit","note":"Access failure; for a store it must imply no external write side effect.","from":[{"b":"dmem","pin":"rsp_error"}],"to":[{"b":"dmem_ctrl","pin":"rsp_error"}],"ends":[{"role":"from","b":"dmem","pin":"rsp_error","x":1584,"y":760},{"role":"to","b":"dmem_ctrl","pin":"rsp_error","x":1584,"y":630}]},{"id":"dmem_req_ready","name":"req_ready","cat":"ctrl","width":"1-bit","note":"Request accepted when req_valid && req_ready.","from":[{"b":"dmem","pin":"req_ready"}],"to":[{"b":"dmem_ctrl","pin":"req_ready"}],"ends":[{"role":"from","b":"dmem","pin":"req_ready","x":1596,"y":760},{"role":"to","b":"dmem_ctrl","pin":"req_ready","x":1596,"y":630}]},{"id":"dmem_status","name":"dmem_busy / err","cat":"ctrl","width":"status","note":"Memory wait / error status to the controller (selective stage blocking).","from":[{"b":"dmem_ctrl","pin":"busy/err"}],"to":[{"b":"ctrl","pin":"dmem_busy/err"}],"ends":[{"role":"from","b":"dmem_ctrl","pin":"busy/err","x":1618,"y":630},{"role":"to","b":"ctrl","pin":"dmem_busy/err","x":1618,"y":925}]},{"id":"wb_alu","name":"alu_res","cat":"data64","width":"64-bit","note":"ALU/MD result into the WB MUX.","from":[{"b":"memwb","pin":"alu_res"}],"to":[{"b":"wbmux","pin":"in ALU"}],"ends":[{"role":"from","b":"memwb","pin":"alu_res","x":1706,"y":230},{"role":"to","b":"wbmux","pin":"in ALU","x":1735,"y":230}]},{"id":"wb_csr","name":"csr_rd","cat":"data64","width":"64-bit","note":"CSR old value into the WB MUX.","from":[{"b":"memwb","pin":"csr_rd"}],"to":[{"b":"wbmux","pin":"in CSR"}],"ends":[{"role":"from","b":"memwb","pin":"csr_rd","x":1706,"y":330},{"role":"to","b":"wbmux","pin":"in CSR","x":1735,"y":330}]},{"id":"wb_load","name":"load_res","cat":"data64","width":"64-bit","note":"Load result into the WB MUX.","from":[{"b":"memwb","pin":"load_res"}],"to":[{"b":"wbmux","pin":"in LOAD"}],"ends":[{"role":"from","b":"memwb","pin":"load_res","x":1706,"y":470},{"role":"to","b":"wbmux","pin":"in LOAD","x":1735,"y":470}]},{"id":"wb_pc4","name":"pc+4","cat":"data64","width":"64-bit","note":"Link value into the WB MUX.","from":[{"b":"memwb","pin":"pc+4"}],"to":[{"b":"wbmux","pin":"in PC+4"}],"ends":[{"role":"from","b":"memwb","pin":"pc+4","x":1706,"y":557},{"role":"to","b":"wbmux","pin":"in PC+4","x":1735,"y":557}]},{"id":"wb_ctrl","name":"control (MEM/WB)","cat":"ctrl","width":"bundle","note":"rd, write-enable and writeback select travel in the control bundle.","from":[{"b":"memwb","pin":"ctrl"}],"to":[{"b":"regwrite","pin":"ctrl"}],"ends":[{"role":"from","b":"memwb","pin":"ctrl","x":1706,"y":593},{"role":"to","b":"regwrite","pin":"ctrl","x":1810,"y":435}]},{"id":"wb_exc","name":"exc gate","cat":"exc","width":"flag","note":"Exception flag gates register write and retirement (shares the control bundle path in the drawing).","from":[{"b":"memwb","pin":"exc"}],"to":[{"b":"retire","pin":"exc"}],"ends":[{"role":"from","b":"memwb","pin":"exc","x":1706,"y":593},{"role":"to","b":"retire","pin":"exc","x":1810,"y":575}]},{"id":"csr_commit_in","name":"csr_new (commit)","cat":"data64","width":"64-bit","note":"New CSR value and address into the WB commit block.","from":[{"b":"memwb","pin":"csr_new"}],"to":[{"b":"csrcommit","pin":"in"}],"ends":[{"role":"from","b":"memwb","pin":"csr_new","x":1706,"y":350},{"role":"to","b":"csrcommit","pin":"in","x":1850,"y":290}]},{"id":"csr_commit","name":"csr_commit {addr,wdata,we}","cat":"ctrl","width":"bundle","note":"CSR write commit at retirement only.","from":[{"b":"csrcommit","pin":"out"}],"to":[{"b":"csrbank","pin":"commit"}],"ends":[{"role":"from","b":"csrcommit","pin":"out","x":1892,"y":335},{"role":"to","b":"csrbank","pin":"commit","x":1000,"y":735}]},{"id":"retire_pulse","name":"retire","cat":"ctrl","width":"1-bit","note":"One pulse per retired instruction increments minstret.","from":[{"b":"retire","pin":"pulse"}],"to":[{"b":"csrbank","pin":"minstret"}],"ends":[{"role":"from","b":"retire","pin":"pulse","x":1850,"y":590},{"role":"to","b":"csrbank","pin":"minstret","x":960,"y":735}]},{"id":"hazard_src","name":"src/dst idx, valid, is_load","cat":"ctrl","width":"bundle","note":"Register indices, valid bits and load flags from ID/EX, EX/MEM and MEM/WB into the hazard unit.","from":[{"b":"idex","pin":"rs1 rs2 rd"},{"b":"exmem","pin":"rd/we"},{"b":"memwb","pin":"rd/we"}],"to":[{"b":"haz","pin":"inputs"}],"ends":[{"role":"from","b":"idex","pin":"rs1 rs2 rd","x":816,"y":630},{"role":"from","b":"exmem","pin":"rd/we","x":1356,"y":630},{"role":"from","b":"memwb","pin":"rd/we","x":1656,"y":630},{"role":"to","b":"haz","pin":"inputs","x":500,"y":735}]},{"id":"hazard_stall","name":"hazard_stall","cat":"ctrl","width":"1-bit","note":"Operand not ready: stall request to the controller.","from":[{"b":"haz","pin":"stall"}],"to":[{"b":"ctrl","pin":"hazard_stall"}],"ends":[{"role":"from","b":"haz","pin":"stall","x":515,"y":895},{"role":"to","b":"ctrl","pin":"hazard_stall","x":515,"y":925}]},{"id":"exc_info","name":"exc{valid,cause,tval,pc}","cat":"exc","width":"bundle","note":"Exception info from every pipeline register is sent to the age-aware exception arbiter.","from":[{"b":"ifid","pin":"ifault"},{"b":"idex","pin":"exc"},{"b":"exmem","pin":"exc"},{"b":"memwb","pin":"exc"}],"to":[{"b":"exc_arb","pin":"in"}],"ends":[{"role":"from","b":"ifid","pin":"ifault","x":366,"y":630},{"role":"from","b":"idex","pin":"exc","x":806,"y":630},{"role":"from","b":"exmem","pin":"exc","x":1346,"y":630},{"role":"from","b":"memwb","pin":"exc","x":1666,"y":630},{"role":"to","b":"exc_arb","pin":"in","x":1010,"y":818}]},{"id":"trap_req","name":"trap_req","cat":"exc","width":"1-bit","note":"Precise trap request to the central controller.","from":[{"b":"csrtrap","pin":"trap_req"}],"to":[{"b":"ctrl","pin":"trap_req"}],"ends":[{"role":"from","b":"csrtrap","pin":"trap_req","x":900,"y":895},{"role":"to","b":"ctrl","pin":"trap_req","x":900,"y":925}]},{"id":"arb_pcredir","name":"trap request","cat":"exc","width":"1-bit","note":"Selected trap triggers the PC redirect.","from":[{"b":"exc_arb","pin":"out"}],"to":[{"b":"pc_redirect","pin":"in"}],"ends":[{"role":"from","b":"exc_arb","pin":"out","x":1085,"y":800},{"role":"to","b":"pc_redirect","pin":"in","x":1085,"y":794}]},{"id":"arb_entry","name":"trap cause/pc/tval","cat":"exc","width":"bundle","note":"Winning exception info into trap entry.","from":[{"b":"exc_arb","pin":"out"}],"to":[{"b":"trap_entry","pin":"in"}],"ends":[{"role":"from","b":"exc_arb","pin":"out","x":1160,"y":818},{"role":"to","b":"trap_entry","pin":"in","x":1166,"y":818}]},{"id":"entry_mret","name":"trap context","cat":"exc","width":"bundle","note":"Trap context (mepc/mstatus) that MRET later restores.","from":[{"b":"trap_entry","pin":"ctx"}],"to":[{"b":"mret","pin":"ctx"}],"ends":[{"role":"from","b":"trap_entry","pin":"ctx","x":1241,"y":836},{"role":"to","b":"mret","pin":"ctx","x":1241,"y":842}]},{"id":"arb_mstatus","name":"mstatus update","cat":"exc","width":"bundle","note":"Trap entry updates MPIE, MIE and MPP.","from":[{"b":"exc_arb","pin":"out"}],"to":[{"b":"mstatus","pin":"in"}],"ends":[{"role":"from","b":"exc_arb","pin":"out","x":1085,"y":836},{"role":"to","b":"mstatus","pin":"in","x":1085,"y":842}]},{"id":"mstatus_bank","name":"mstatus write","cat":"exc","width":"bundle","note":"Updated mstatus fields written to the CSR bank.","from":[{"b":"mstatus","pin":"out"}],"to":[{"b":"csrbank","pin":"mstatus"}],"ends":[{"role":"from","b":"mstatus","pin":"out","x":1010,"y":860},{"role":"to","b":"csrbank","pin":"mstatus","x":1000,"y":860}]},{"id":"redirect_bank","name":"mtvec / mepc read","cat":"exc","width":"bundle","note":"PC redirect reads mtvec.BASE / mepc from the CSR bank.","from":[{"b":"csrbank","pin":"mtvec/mepc"},{"b":"pc_redirect","pin":"req"}],"to":[{"b":"pc_redirect","pin":"in"},{"b":"csrbank","pin":"req"}],"ends":[{"role":"from","b":"csrbank","pin":"mtvec/mepc","x":1000,"y":776},{"role":"from","b":"pc_redirect","pin":"req","x":1010,"y":776}]},{"id":"irq_msip","name":"msip_i","cat":"exc","width":"1-bit","note":"Machine software interrupt input (cause 3).","from":[{"b":"ext","pin":"msip_i"}],"to":[{"b":"irq","pin":"msip"}],"ends":[{"role":"from","b":"ext","pin":"msip_i","x":1352,"y":764},{"role":"to","b":"irq","pin":"msip","x":1317,"y":764}]},{"id":"irq_mtip","name":"mtip_i","cat":"exc","width":"1-bit","note":"Machine timer interrupt input (cause 7).","from":[{"b":"ext","pin":"mtip_i"}],"to":[{"b":"irq","pin":"mtip"}],"ends":[{"role":"from","b":"ext","pin":"mtip_i","x":1352,"y":776},{"role":"to","b":"irq","pin":"mtip","x":1317,"y":776}]},{"id":"irq_meip","name":"meip_i","cat":"exc","width":"1-bit","note":"Machine external interrupt input (cause 11, highest priority).","from":[{"b":"ext","pin":"meip_i"}],"to":[{"b":"irq","pin":"meip"}],"ends":[{"role":"from","b":"ext","pin":"meip_i","x":1352,"y":788},{"role":"to","b":"irq","pin":"meip","x":1317,"y":788}]},{"id":"if_id_en","name":"if_id_en","cat":"ctrl","width":"1-bit","note":"Independent advance/hold enable for IF/ID.","from":[{"b":"ctrl","pin":"if_id_en"}],"to":[{"b":"ifid","pin":"en"}],"ends":[{"role":"from","b":"ctrl","pin":"if_id_en","x":316,"y":985},{"role":"to","b":"ifid","pin":"en","x":386,"y":630}]},{"id":"id_ex_en","name":"id_ex_en","cat":"ctrl","width":"1-bit","note":"Independent advance/hold enable for ID/EX.","from":[{"b":"ctrl","pin":"id_ex_en"}],"to":[{"b":"idex","pin":"en"}],"ends":[{"role":"from","b":"ctrl","pin":"id_ex_en","x":316,"y":985},{"role":"to","b":"idex","pin":"en","x":826,"y":630}]},{"id":"ex_mem_en","name":"ex_mem_en","cat":"ctrl","width":"1-bit","note":"Independent advance/hold enable for EX/MEM.","from":[{"b":"ctrl","pin":"ex_mem_en"}],"to":[{"b":"exmem","pin":"en"}],"ends":[{"role":"from","b":"ctrl","pin":"ex_mem_en","x":316,"y":985},{"role":"to","b":"exmem","pin":"en","x":1376,"y":630}]},{"id":"mem_wb_en","name":"mem_wb_en","cat":"ctrl","width":"1-bit","note":"Independent advance/hold enable for MEM/WB.","from":[{"b":"ctrl","pin":"mem_wb_en"}],"to":[{"b":"memwb","pin":"en"}],"ends":[{"role":"from","b":"ctrl","pin":"mem_wb_en","x":316,"y":985},{"role":"to","b":"memwb","pin":"en","x":1676,"y":630}]},{"id":"flush_ifid","name":"flush_ifid","cat":"exc","width":"1-bit","note":"Invalidates IF/ID on an EX redirect (younger wrong-path instruction).","from":[{"b":"ctrl_flush","pin":"flush_ifid"}],"to":[{"b":"ifid","pin":"invalidate"}],"ends":[{"role":"from","b":"ctrl_flush","pin":"flush_ifid","x":316,"y":1000},{"role":"to","b":"ifid","pin":"invalidate","x":396,"y":630}]},{"id":"flush_idex","name":"flush_idex","cat":"exc","width":"1-bit","note":"Invalidates ID/EX on an EX redirect. The redirecting branch and older instructions are preserved.","from":[{"b":"ctrl_flush","pin":"flush_idex"}],"to":[{"b":"idex","pin":"invalidate"}],"ends":[{"role":"from","b":"ctrl_flush","pin":"flush_idex","x":316,"y":1000},{"role":"to","b":"idex","pin":"invalidate","x":836,"y":630}]},{"id":"md_status","name":"muldiv_busy / done","cat":"ctrl","width":"2 x 1-bit","note":"Text-only stub in the drawing (\"muldiv_busy/done -> CTRL\"): the MUL/DIV unit reports busy/done so the controller can hold younger instructions in EX.","from":[{"b":"md","pin":"busy/done"}],"to":[{"b":"ctrl_stall","pin":"muldiv_busy/done"}],"ends":[],"virtual":true},{"id":"md_start","name":"start / hold / valid","cat":"ctrl","width":"bundle","note":"Text-only stub in the drawing (\"start/hold/valid from CTRL\"): start is raised when a MUL/DIV reaches EX; hold keeps the operation owned by EX so it cannot restart or run twice.","from":[{"b":"ctrl_stall","pin":"start/hold"}],"to":[{"b":"md","pin":"start"}],"ends":[],"virtual":true},{"id":"btb_pred_tgt","name":"btb_pred_tgt[63:0]","cat":"data64","width":"64-bit","note":"Predicted branch/call/return target address fed from 32-Entry BTB + 4-Entry RAS into Next-PC MUX in IF.","from":[{"b":"btb_ras","pin":"pred_tgt"}],"to":[{"b":"nextpc_mux","pin":"in BTB/RAS"}],"ends":[{"role":"from","b":"btb_ras","pin":"pred_tgt","x":168,"y":176},{"role":"to","b":"nextpc_mux","pin":"in BTB/RAS","x":94,"y":295}]},{"id":"btb_pred_meta","name":"pred_taken / pred_tgt","cat":"ctrl","width":"bundle","note":"Prediction metadata carried down IF/ID and ID/EX so EX can verify prediction accuracy.","from":[{"b":"btb_ras","pin":"pred_meta"}],"to":[{"b":"ifid","pin":"pred_meta"}],"ends":[{"role":"from","b":"btb_ras","pin":"pred_meta","x":342,"y":190},{"role":"to","b":"ifid","pin":"pred_meta","x":356,"y":190}]},{"id":"btb_upd","name":"btb_upd / ras_recover","cat":"ctrl","width":"bundle","note":"Updates BTB target, 2-bit counter, and restores RAS pointer when EX resolves a branch or jump.","from":[{"b":"brdec","pin":"btb_upd"}],"to":[{"b":"btb_ras","pin":"train"}],"ends":[{"role":"from","b":"brdec","pin":"btb_upd","x":1138,"y":366},{"role":"to","b":"btb_ras","pin":"train","x":255,"y":150}]},{"id":"mul_result","name":"mul_res[63:0]","cat":"data64","width":"64-bit","note":"2-3 cycle pipelined 64x64 multiplier output into EX Result MUX.","from":[{"b":"mul_pipe","pin":"Result"}],"to":[{"b":"exres","pin":"in MUL"}],"ends":[{"role":"from","b":"mul_pipe","pin":"Result","x":1186,"y":446},{"role":"to","b":"exres","pin":"in MUL","x":1255,"y":232}]},{"id":"div_result","name":"div_res[63:0]","cat":"data64","width":"64-bit","note":"Radix-4 early-out divider output into EX Result MUX.","from":[{"b":"div_r4","pin":"Result"}],"to":[{"b":"exres","pin":"in DIV"}],"ends":[{"role":"from","b":"div_r4","pin":"Result","x":1225,"y":516},{"role":"to","b":"exres","pin":"in DIV","x":1255,"y":256}]},{"id":"sb_commit","name":"sb_commit (WB retire)","cat":"ctrl","width":"1-bit","note":"Commits retired non-faulting store into the 1-entry Post-Retirement Store Buffer for asynchronous D-MEM drain.","from":[{"b":"retire","pin":"sb_commit"}],"to":[{"b":"dm_store_buf","pin":"commit"}],"ends":[{"role":"from","b":"retire","pin":"sb_commit","x":1810,"y":555},{"role":"to","b":"dm_store_buf","pin":"commit","x":1622,"y":333}]}],"size":[1920,1080]};
+/* RV64IM explorer core: tracing, filtering, pin labels, bridge hops, pan/zoom. Works inside the SVG or an HTML page. */
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+function create(svg,DATA,ui){
+  var wires={},blocks={},wEls={},bEls={},groups=[];
+  DATA.wires.forEach(function(w){wires[w.id]=w;});
+  DATA.blocks.forEach(function(b){blocks[b.id]=b;b.inc=[];b.out=[];});
+  DATA.wires.forEach(function(w){
+    w.from.forEach(function(f){if(blocks[f.b]){blocks[f.b].out.push({w:w.id,pin:f.pin});}});
+    w.to.forEach(function(t){if(blocks[t.b]){blocks[t.b].inc.push({w:w.id,pin:t.pin});}});
+  });
+  var vp=svg.querySelector('#vp');
+  var st={hover:null,pinned:null,block:null,filters:{},labels:true,bridges:false,k:1,tx:0,ty:0};
+  Object.keys(DATA.cats).forEach(function(c){st.filters[c]=true;});
+  svg.querySelectorAll('g.wire').forEach(function(g){
+    var ids=g.getAttribute('data-w').split(' ');
+    var rec={g:g,ids:ids,vis:g.querySelector('path.w'),hit:g.querySelector('path.hit'),cyc:0};
+    groups.push(rec);
+    ids.forEach(function(i){(wEls[i]=wEls[i]||[]).push(rec);});
+    var t=document.createElementNS(NS,'title');
+    t.textContent=ids.map(function(i){var w=wires[i];return w.name+'  ('+endName(w.from)+' -> '+endName(w.to)+')';}).join('\n');
+    g.insertBefore(t,g.firstChild);
+    g.addEventListener('mouseenter',function(){st.hover=pick(rec);apply();});
+    g.addEventListener('mouseleave',function(){st.hover=null;apply();});
+    g.addEventListener('click',function(e){e.stopPropagation();clickWire(rec);});
+  });
+  svg.querySelectorAll('g.blk').forEach(function(g){
+    var id=g.getAttribute('data-b');(bEls[id]=bEls[id]||[]).push(g);
+    var b=blocks[id];if(!b)return;
+    var t=document.createElementNS(NS,'title');t.textContent=b.name+'  ['+b.stage+']  (click to inspect connections)';g.insertBefore(t,g.firstChild);
+    g.addEventListener('click',function(e){e.stopPropagation();selectBlock(st.block===id?null:id);});
+  });
+  var pinLayer=document.createElementNS(NS,'g');pinLayer.setAttribute('id','pin-layer');pinLayer.setAttribute('pointer-events','none');vp.appendChild(pinLayer);
+  function endName(l){return l.map(function(e){var b=blocks[e.b];return (b?b.name:e.b)+'.'+e.pin;}).join(' + ');}
+  function pick(rec){var vis=rec.ids.filter(function(i){return st.filters[wires[i].cat];});return vis.length?vis[rec.cyc%vis.length]:rec.ids[0];}
+  function clickWire(rec){
+    var cur=pick(rec);
+    if(st.pinned===cur&&rec.ids.length>1){rec.cyc++;st.pinned=pick(rec);}
+    else if(st.pinned===cur){st.pinned=null;}
+    else{st.pinned=cur;}
+    st.block=null;st.hover=null;apply();
+  }
+  function selectWire(id,pin){st.pinned=pin===false?null:id;st.block=null;apply();}
+  function selectBlock(id){st.block=id;st.pinned=null;st.hover=null;apply();}
+  function clear(){st.pinned=null;st.block=null;st.hover=null;apply();}
+  function setFilter(c,on){st.filters[c]=on;apply();}
+  function setLabels(on){st.labels=on;apply();}
+  function setBridges(on){st.bridges=on;rebuild();apply();}
+  function apply(){
+    var act=st.hover||st.pinned,hlW={},hlB={},focus=false;
+    if(act){focus=true;hlW[act]=1;var w=wires[act];w.from.concat(w.to).forEach(function(e){hlB[e.b]=1;});}
+    else if(st.block){focus=true;var b=blocks[st.block];hlB[b.id]=1;
+      b.inc.concat(b.out).forEach(function(c){hlW[c.w]=1;var w=wires[c.w];w.from.concat(w.to).forEach(function(e){hlB[e.b]=1;});});}
+    groups.forEach(function(r){
+      var vis=r.ids.filter(function(i){return st.filters[wires[i].cat];});
+      var show=vis.length>0;r.g.classList.toggle('off',!show);
+      var hl=false;r.ids.forEach(function(i){if(hlW[i])hl=true;});
+      r.g.classList.toggle('hl',focus&&hl&&show);r.g.classList.toggle('dim',focus&&!hl&&show);
+    });
+    Object.keys(bEls).forEach(function(id){bEls[id].forEach(function(g){
+      g.classList.toggle('hl',focus&&!!hlB[id]&&st.block!==id);g.classList.toggle('sel',st.block===id);g.classList.toggle('dim',focus&&!hlB[id]);});});
+    drawPins(act);
+    if(ui){
+      if(act){var ww=wires[act];var shared=[];(wEls[act]||[]).forEach(function(r){r.ids.forEach(function(i){if(i!==act&&shared.indexOf(i)<0)shared.push(i);});});
+        ui.showWire&&ui.showWire(ww,st.pinned===act,shared);}
+      else ui.showWire&&ui.showWire(null,false,[]);
+      ui.showBlock&&ui.showBlock(st.block?blocks[st.block]:null);
+      ui.state&&ui.state(st);
+    }
+  }
+  function drawPins(act){
+    while(pinLayer.firstChild)pinLayer.removeChild(pinLayer.firstChild);
+    if(!st.labels||!act)return;
+    var w=wires[act],col=DATA.cats[w.cat].color;
+    (w.ends||[]).forEach(function(e){
+      var b=blocks[e.b],txt=(e.role==='from'?'SRC ':'DST ')+(b?b.name+' . ':'')+e.pin;
+      var ox=0,oy=-9,anc='middle';
+      if(b&&b.bbox){var cx=b.bbox[0]+b.bbox[2]/2,cy=b.bbox[1]+b.bbox[3]/2,vx=(e.x-cx)/b.bbox[2],vy=(e.y-cy)/b.bbox[3];
+        if(Math.abs(vx)>Math.abs(vy)){ox=vx>0?8:-8;oy=-6;anc=vx>0?'start':'end';}else{ox=0;oy=vy>0?14:-8;anc='middle';}}
+      var g=document.createElementNS(NS,'g');
+      var t=document.createElementNS(NS,'text');t.textContent=txt;t.setAttribute('x',e.x+ox);t.setAttribute('y',e.y+oy);t.setAttribute('font-size','9.5');t.setAttribute('font-weight','bold');t.setAttribute('text-anchor',anc);t.setAttribute('fill',col);
+      pinLayer.appendChild(g);g.appendChild(t);
+      var bb=t.getBBox(),sh=0;if(bb.x<6)sh=6-bb.x;else if(bb.x+bb.width>DATA.size[0]-6)sh=DATA.size[0]-6-(bb.x+bb.width);
+      if(sh){t.setAttribute('x',(+t.getAttribute('x'))+sh);bb=t.getBBox();}
+      var r=document.createElementNS(NS,'rect');
+      r.setAttribute('x',bb.x-3);r.setAttribute('y',bb.y-1.5);r.setAttribute('width',bb.width+6);r.setAttribute('height',bb.height+3);r.setAttribute('rx',3);r.setAttribute('fill','#fff');r.setAttribute('fill-opacity','0.96');r.setAttribute('stroke',col);r.setAttribute('stroke-width','1');
+      g.insertBefore(r,t);
+      var d=document.createElementNS(NS,'circle');d.setAttribute('cx',e.x);d.setAttribute('cy',e.y);d.setAttribute('r',3.6);d.setAttribute('fill',e.role==='from'?'#fff':col);d.setAttribute('stroke',col);d.setAttribute('stroke-width','1.6');g.appendChild(d);
+    });
+  }
+  /* ---- bridge hops ---- */
+  var HOP=5;
+  function parsePts(s){return s.split(' ').map(function(p){var q=p.split(',');return [+q[0],+q[1]];});}
+  function rebuild(){
+    groups.forEach(function(r){var p=r.vis;if(!p)return;if(!p._d0){p._d0=p.getAttribute('d');p._pts=parsePts(p.getAttribute('data-pts'));}
+      if(!st.bridges){p.setAttribute('d',p._d0);return;}
+    });
+    if(!st.bridges)return;
+    var vs=[];groups.forEach(function(r){var P=r.vis._pts;for(var i=0;i<P.length-1;i++){if(P[i][0]===P[i+1][0]&&P[i][1]!==P[i+1][1])vs.push({r:r,x:P[i][0],y1:Math.min(P[i][1],P[i+1][1]),y2:Math.max(P[i][1],P[i+1][1])});}});
+    groups.forEach(function(r){
+      var P=r.vis._pts,d='M'+P[0][0]+','+P[0][1];
+      for(var i=0;i<P.length-1;i++){
+        var a=P[i],b=P[i+1];
+        if(a[1]===b[1]&&a[0]!==b[0]){
+          var dir=b[0]>a[0]?1:-1,xs=[];
+          vs.forEach(function(v){if(v.r===r)return;if(share(v.r.ids,r.ids))return;
+            if(v.y1<a[1]-0.5&&v.y2>a[1]+0.5&&((v.x-a[0])*dir)>HOP+2&&((b[0]-v.x)*dir)>HOP+2)xs.push(v.x);});
+          xs.sort(function(p,q){return (p-q)*dir;});
+          xs.forEach(function(x){d+=' L'+(x-dir*HOP)+','+a[1]+' A'+HOP+','+HOP+' 0 0 '+(dir>0?1:0)+' '+(x+dir*HOP)+','+a[1];});
+        }
+        d+=' L'+b[0]+','+b[1];
+      }
+      r.vis.setAttribute('d',d);
+    });
+  }
+  function share(a,b){for(var i=0;i<a.length;i++)if(b.indexOf(a[i])>=0)return true;return false;}
+  /* ---- pan / zoom (transform on #vp) ---- */
+  function tf(){vp.setAttribute('transform','translate('+st.tx+','+st.ty+') scale('+st.k+')');ui&&ui.zoom&&ui.zoom(st.k);}
+  function svgPt(ev){var m=svg.getScreenCTM();var p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;return p.matrixTransform(m.inverse());}
+  function zoomAt(f,px,py){var nk=Math.max(0.5,Math.min(8,st.k*f));f=nk/st.k;st.tx=px-(px-st.tx)*f;st.ty=py-(py-st.ty)*f;st.k=nk;tf();}
+  function zoomBy(f){var vb=svg.viewBox.baseVal;zoomAt(f,vb.width/2,vb.height/2);}
+  function fit(){st.k=1;st.tx=0;st.ty=0;tf();}
+  function focusBlock(id){var b=blocks[id];if(!b||!b.bbox)return;var vb=svg.viewBox.baseVal,k=Math.min(3,Math.min(vb.width/(b.bbox[2]+160),vb.height/(b.bbox[3]+160)));st.k=k;st.tx=vb.width/2-(b.bbox[0]+b.bbox[2]/2)*k;st.ty=vb.height/2-(b.bbox[1]+b.bbox[3]/2)*k;tf();}
+  svg.addEventListener('wheel',function(e){e.preventDefault();var p=svgPt(e);zoomAt(e.deltaY<0?1.15:1/1.15,p.x,p.y);},{passive:false});
+  var drag=null;
+  svg.addEventListener('mousedown',function(e){if(e.target.closest&&(e.target.closest('g.wire')||e.target.closest('g.blk')||e.target.closest('.ui')))return;drag={x:e.clientX,y:e.clientY,tx:st.tx,ty:st.ty,moved:false};svg.style.cursor='grabbing';});
+  window.addEventListener('mousemove',function(e){if(!drag)return;var m=svg.getScreenCTM(),dx=(e.clientX-drag.x)/m.a,dy=(e.clientY-drag.y)/m.d;if(Math.abs(dx)+Math.abs(dy)>2)drag.moved=true;st.tx=drag.tx+dx;st.ty=drag.ty+dy;tf();});
+  window.addEventListener('mouseup',function(){if(drag&&!drag.moved)clear();drag=null;svg.style.cursor='';});
+  window.addEventListener('keydown',function(e){if(e.key==='Escape')clear();});
+  /* ---- clean export ---- */
+  function cleanSvg(){
+    var c=svg.cloneNode(true);
+    [].forEach.call(c.querySelectorAll('path.hit,title,#pin-layer,script,style,.ui'),function(n){n.parentNode.removeChild(n);});
+    [].forEach.call(c.querySelectorAll('path.w'),function(p){p.removeAttribute('class');p.removeAttribute('data-pts');});
+    [].forEach.call(c.querySelectorAll('g.wire,g.blk'),function(g){var par=g.parentNode;while(g.firstChild)par.insertBefore(g.firstChild,g);par.removeChild(g);});
+    var v=c.querySelector('#vp');if(v){v.removeAttribute('transform');v.removeAttribute('id');}
+    c.setAttribute('width',DATA.size[0]);c.setAttribute('height',DATA.size[1]);
+    return '<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(c);
+  }
+  tf();rebuild();apply();
+  return {state:st,wires:wires,blocks:blocks,selectWire:selectWire,selectBlock:selectBlock,clear:clear,setFilter:setFilter,setLabels:setLabels,setBridges:setBridges,zoomBy:zoomBy,fit:fit,focusBlock:focusBlock,cleanSvg:cleanSvg,endName:endName};
+}
+window.RV64X={create:create};
+})();
+
+(function(){
+var D=window.RV64_DATA,svg=document.getElementById('archSvg'),$=function(i){return document.getElementById(i);},C=null;
+var COL={data64:'#1f5fbf',narrow:'#1f5fbf',fwd:'#2a9d3f',ctrl:'#e07b00',exc:'#d62828'};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function fromTo(l){return l.map(function(e){var b=C.blocks[e.b];return '<b>'+(b?esc(b.stage)+' &rsaquo; '+esc(b.name):esc(e.b))+'</b> &rsaquo; <code>'+esc(e.pin)+'</code>';}).join(' &nbsp;+&nbsp; ');}
+var pills=$('pills');
+Object.keys(D.cats).forEach(function(c){
+  var b=document.createElement('button');b.className='pill on';b.innerHTML='<i style="background:'+D.cats[c].color+'"></i>'+D.cats[c].label;
+  b.onclick=function(){var on=!C.state.filters[c];C.setFilter(c,on);b.classList.toggle('on',on);};pills.appendChild(b);b.dataset.c=c;});
+var ui={
+  showWire:function(w,pinned,shared){
+    $('idle').style.display=w?'none':'flex';$('active').style.display=w?'flex':'none';if(!w){$('idle').textContent='Nothing selected. Hover a wire to trace it, click to pin it, or click a block to list its incoming and outgoing connections.';return;}
+    var cat=D.cats[w.cat];$('cat').textContent=cat.label;$('cat').style.background=cat.color;
+    $('sig').textContent=w.name;$('wid').textContent=w.width;$('pin').style.display=pinned?'inline-block':'none';
+    $('from').innerHTML=fromTo(w.from);$('to').innerHTML=fromTo(w.to);
+    $('note').textContent=w.note+(shared&&shared.length?'  (Shared segment, click again to cycle: '+shared.map(function(i){return C.wires[i].name;}).join(', ')+')':'')+(w.virtual?'  [text-only stub in the drawing]':'');
+  },
+  showBlock:function(b){
+    var d=$('drawer');if(!b){d.classList.remove('open');return;}
+    if($('idle').style.display!=='none')$('idle').innerHTML='Block selected: <b style="color:#fff">&nbsp;'+esc(b.name)+'&nbsp;</b> ['+esc(b.stage)+'] &mdash; '+b.inc.length+' incoming, '+b.out.length+' outgoing connections. Click an item in the panel to trace it.';
+    d.classList.add('open');$('dStage').textContent=b.stage;$('dTitle').textContent=b.name;$('dDesc').textContent=b.desc;
+    function fill(id,arr,out){var box=$(id);box.innerHTML='';$(id+'N').textContent=arr.length;
+      arr.forEach(function(c){var w=C.wires[c.w],o=out?w.to:w.from;
+        var r=document.createElement('button');r.className='row';
+        r.innerHTML='<i style="background:'+COL[w.cat]+'"></i><span><b>'+esc(w.name)+'</b> <em>'+esc(w.width)+'</em><br><small>'+(out?'pin ':'pin ')+'<code>'+esc(c.pin)+'</code> '+(out?'&rarr; ':'&larr; ')+o.map(function(e){var bb=C.blocks[e.b];return esc((bb?bb.name:e.b)+' . '+e.pin);}).join(', ')+'</small></span>';
+        r.onclick=function(){C.selectWire(c.w);};box.appendChild(r);});
+      if(!arr.length)box.innerHTML='<div class="none">none</div>';}
+    fill('dIn',b.inc,false);fill('dOut',b.out,true);
+    $('dFocus').style.display=b.bbox?'inline-block':'none';$('dFocus').onclick=function(){C.focusBlock(b.id);};
+  },
+  state:function(s){$('labelsBtn').classList.toggle('on',s.labels);$('hopsBtn').classList.toggle('on',s.bridges);$('clearBtn').style.display=(s.pinned||s.block)?'inline-block':'none';},
+  zoom:function(k){$('zl').textContent=Math.round(k*100)+'%';}
+};
+function toast(m){var t=$('toast');t.textContent=m;t.style.opacity=1;setTimeout(function(){t.style.opacity=0;},1800);}
+function start(){
+  C=RV64X.create(svg,D,ui);window.rv64=C;
+  $('labelsBtn').onclick=function(){C.setLabels(!C.state.labels);};
+  $('hopsBtn').onclick=function(){C.setBridges(!C.state.bridges);};
+  $('zin').onclick=function(){C.zoomBy(1.25);};$('zout').onclick=function(){C.zoomBy(1/1.25);};$('zfit').onclick=function(){C.fit();};
+  $('clearBtn').onclick=function(){C.clear();};$('dClose').onclick=function(){C.clear();};
+  $('dlBtn').onclick=function(){var blob=new Blob([C.cleanSvg()],{type:'image/svg+xml'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rv64im_microarchitecture_v3_0_clean.svg';a.click();toast('Clean vector SVG exported');};
+  ui.state(C.state);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+
+</script></body></html>
