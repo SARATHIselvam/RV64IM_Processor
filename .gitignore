@@ -1,0 +1,26 @@
+# Vivado generated directories
+*.cache/
+*.hw/
+*.runs/
+*.sim/
+*.ip_user_files/
+
+# Simulation output
+xsim.dir/
+*.wdb
+*.vcd
+*.jou
+*.log
+*.str
+
+# Generated implementation files
+*.bit
+*.bin
+*.dcp
+*.pb
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
