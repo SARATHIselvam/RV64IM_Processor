@@ -193,7 +193,6 @@ RV64IM_Processor/
 │   ├── control/      # Pipeline control and event arbitration
 │   ├── csr_trap/     # CSR, exception and trap logic
 │   ├── ex_stage/     # ALU, branch and execution datapath
-│   ├── fpga/         # FPGA integration top
 │   ├── hazard/       # Forwarding and hazard detection
 │   ├── id_stage/     # Decode and register file
 │   ├── if_stage/     # Fetch frontend, BTB, RAS and FIFO
